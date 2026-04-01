@@ -1,8 +1,16 @@
-# json-render 项目调研报告
+# json-render 项目调研报告（修订版）
 
 **项目地址**: https://github.com/vercel-labs/json-render
-**调研时间**: 2026-03-31
+**官网**: https://json-render.dev
+**调研时间**: 2026-03-31（修订：2026-04-01）
 **调研者**: Arc (Frontend & AI crossover specialist)
+**许可证**: Apache 2.0 | **维护方**: Vercel Labs
+
+> ⚠️ **[修订说明]** 原报告内容准确，补充以下重要背景信息：
+> 1. **项目最新动态**：json-render 于 **2026 年 1 月**正式发布，截至 2026-04-01 已积累 **13,800+ Stars**、**200+ 版本发布**，是当前 GenUI 领域增长最快的项目之一。
+> 2. **框架支持扩展**：已支持 React、Vue、Svelte、Solid（Web），React Native（移动端），以及 PDF/视频（Remotion）/OG 图片/3D 场景（React Three Fiber）/终端（Ink）等特殊渲染目标。
+> 3. **预置组件**：内置 36 个 shadcn/ui 组件（`@json-render/shadcn`）。
+> 4. **Token 效率说明**：json-render 使用 JSON Patch（RFC 6902）格式，这是 OpenUI 官方 Benchmark 中的"Vercel JSON-Render"基准方，比 OpenUI Lang 多使用约 67.1% tokens。这不代表 json-render 性能差，只是与专用 DSL 相比的自然差距。
 
 ---
 
@@ -18,18 +26,28 @@ json-render 是 Vercel Labs 推出的一个**声明式 UI 渲染系统**，核�
 - **State Management**: 内置状态管理，支持双向绑定和动态表达式
 - **Type Safety**: 基于 Zod 的完整类型系统，从 Schema 到 Catalog 到 Spec 全链路类型安全
 
-### 项目结构
+### 项目结构（已更新）
 
 ```
 packages/
 ├── core/          # 核心库（Schema、Catalog、Spec、Stream、Validation）
-├── react/         # React 渲染器
-├── react-native/  # React Native 渲染器
+├── react/         # React 渲染器（Web）
+├── react-native/  # React Native 渲染器（移动端）
+├── vue/           # Vue 渲染器
+├── svelte/        # Svelte 渲染器
+├── solid/         # Solid 渲染器
 ├── react-pdf/     # PDF 渲染器
+├── remotion/      # 视频渲染器（Remotion）
+├── r3f/           # 3D 场景渲染器（React Three Fiber）
+├── og/            # OG 图片渲染器
+├── ink/           # 终端渲染器（Ink）
+├── shadcn/        # 36 个预置 shadcn/ui 组件
 ├── cli/           # CLI 工具
 ├── server/        # 服务端工具
 └── adapters/      # 状态管理适配器（Redux、Zustand、Jotai）
 ```
+
+> ⚠️ **[更正]** 原报告项目结构中未列出 Vue、Svelte、Solid、Remotion、R3F、OG、Ink 等渲染器，这些在 2026 年 1 月正式发布时已全部包含。
 
 ---
 
@@ -624,3 +642,23 @@ compiler.push(chunk);
 
 **借鉴价值**:
 - 增量更新，减少
+---
+
+## 生态位置（2026 年视角）
+
+json-render 在 GenUI 生态中的位置已变得非常清晰：
+
+- **在 Token 效率上**：低于 OpenUI Lang（多约 67.1% tokens），但高于直接生成 HTML/JSX
+- **在平台覆盖上**：最广（10+ 渲染目标），是所有 GenUI 框架中最广的
+- **在生态规模上**：最大（13,800+ Stars，Vercel 背书）
+- **在上手速度上**：最快（36 预置组件，自动 Prompt 生成，Export 功能）
+
+**适合场景**：Vercel/Next.js 生态、多平台渲染需求、对 token 成本不极度敏感的场景。
+
+**与 OpenUI 的关系**：json-render 是 OpenUI 官方 Benchmark 中的比较基准方（"Vercel JSON-Render"），两者在 token 效率上的差距源于格式设计哲学的不同，而非实现质量的高低。
+
+---
+
+**调研修订时间**: 2026-04-01
+**主要修订内容**: 项目结构补全（Vue/Svelte/Solid/Remotion/R3F/Ink 渲染器）、市场数据（13,800 Stars）、Token 效率比较基准说明
+**报告版本**: v2.0（修订版）

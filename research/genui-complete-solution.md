@@ -1,8 +1,13 @@
-# horizon-generative-ui 完整演进方案
+# horizon-generative-ui 完整演进方案（修订版）
 
-**生成时间**: 2026-03-31 22:05
+**生成时间**: 2026-03-31 22:05（修订：2026-04-01）
 **项目名称**: horizon-generative-ui
-**版本**: v1.0
+**版本**: v2.0（修订版）
+
+> ⚠️ **[修订说明]** 原方案整体架构方向正确，以下内容已修正：
+> 1. **后端 Schema 系统**：原方案使用 Python + Pydantic，更正为 TypeScript + Zod（与前端共享 Schema，类型对齐零成本）；Python + Pydantic 作为备选方案保留说明。
+> 2. **架构图数据流方向**：原图前端层在上、生成层在下，箭头 `↑` 向上，方向混乱。已修正为自上而下（生成层 → 协议层 → 前端层）。
+> 3. **技术栈建议**：后端推荐调整为 TypeScript 优先，同时提供 Python 备选。
 
 ---
 
@@ -49,9 +54,53 @@
 
 ## 2. 架构设计
 
-### 2.1 整体架构
+### 2.1 整体架构（已修正数据流方向）
+
+> ⚠️ **[修订]** 原图前端层在上、生成层在下（箭头 `↑`），与实际数据流方向相反。已修正为生成层在上（起点）→ 协议层 → 前端层（终点），数据自上而下流动（↓）。
 
 ```
+┌─────────────────────────────────────────────────────────────┐
+│                        生成层（Backend）                      │
+│  ┌─────────────────────────────────────────────────────────┐ │
+│  │              LLM 集成（LLM Integration）                  │ │
+│  │  • OpenAI GPT / Anthropic Claude                       │ │
+│  │  • 多阶段提示策略                                       │ │
+│  │  • 流式生成                                             │ │
+│  └─────────────────────────────────────────────────────────┘ │
+│  ┌─────────────────────────────────────────────────────────┐ │
+│  │              Prompt 工程（Prompt Engineering）             │ │
+│  │  • 自动从 Catalog 生成组件 Prompt                       │ │
+│  │  • 布局生成 Prompt                                      │ │
+│  │  • 效果映射 Prompt                                      │ │
+│  └─────────────────────────────────────────────────────────┘ │
+│  ┌─────────────────────────────────────────────────────────┐ │
+│  │              组件选择（Component Selection）             │ │
+│  │  • Component-as-Tool 模式（参考 Tambo）                 │ │
+│  │  • 智能匹配算法                                         │ │
+│  │  • Fallback 机制                                        │ │
+│  └─────────────────────────────────────────────────────────┘ │
+└─────────────────────────────────────────────────────────────┘
+                            ↓ LLM 输出
+┌─────────────────────────────────────────────────────────────┐
+│                        协议层（Protocol）                     │
+│  ┌─────────────────────────────────────────────────────────┐ │
+│  │              声明式 DSL（Declarative DSL）                │ │
+│  │  • Component DSL: { type, props, children }            │ │
+│  │  • Layout DSL: { type, children, constraints }         │ │
+│  │  • Effect DSL: { type, target, value }                 │ │
+│  └─────────────────────────────────────────────────────────┘ │
+│  ┌─────────────────────────────────────────────────────────┐ │
+│  │              Schema 验证（Schema Validation）            │ │
+│  │  • 前端验证（Zod）                                      │ │
+│  │  • 后端验证（Zod 或 Pydantic）                          │ │
+│  └─────────────────────────────────────────────────────────┘ │
+│  ┌─────────────────────────────────────────────────────────┐ │
+│  │              流式传输（Streaming Protocol）              │ │
+│  │  • SSE（单向流式）                                       │ │
+│  │  • WebSocket（双向交互）                                │ │
+│  └─────────────────────────────────────────────────────────┘ │
+└─────────────────────────────────────────────────────────────┘
+                            ↓ 渲染指令
 ┌─────────────────────────────────────────────────────────────┐
 │                        前端层（React）                        │
 │  ┌─────────────────────────────────────────────────────────┐ │
@@ -69,48 +118,6 @@
 │  │  • 增量更新                                             │ │
 │  │  • 乐观更新                                             │ │
 │  │  • 状态同步                                             │ │
-│  └─────────────────────────────────────────────────────────┘ │
-└─────────────────────────────────────────────────────────────┘
-                            ↑ WebSocket / SSE
-┌─────────────────────────────────────────────────────────────┐
-│                        协议层（Protocol）                     │
-│  ┌─────────────────────────────────────────────────────────┐ │
-│  │              声明式 DSL（Declarative DSL）                │ │
-│  │  • Component DSL: { type, props, children }            │ │
-│  │  • Layout DSL: { type, children, constraints }         │ │
-│  │  • Effect DSL: { type, target, value }                 │ │
-│  └─────────────────────────────────────────────────────────┘ │
-│  ┌─────────────────────────────────────────────────────────┐ │
-│  │              Schema 验证（Schema Validation）            │ │
-│  │  • 前端验证（Zod）                                      │ │
-│  │  • 后端验证（Pydantic）                                 │ │
-│  └─────────────────────────────────────────────────────────┘ │
-│  ┌─────────────────────────────────────────────────────────┐ │
-│  │              流式传输（Streaming Protocol）              │ │
-│  │  • SSE（单向流式）                                       │ │
-│  │  • WebSocket（双向交互）                                │ │
-│  └─────────────────────────────────────────────────────────┘ │
-└─────────────────────────────────────────────────────────────┘
-                            ↑ LLM 输出
-┌─────────────────────────────────────────────────────────────┐
-│                        生成层（Backend）                      │
-│  ┌─────────────────────────────────────────────────────────┐ │
-│  │              LLM 集成（LLM Integration）                  │ │
-│  │  • OpenAI GPT-4 / Anthropic Claude                     │ │
-│  │  • 多阶段提示策略                                       │ │
-│  │  • 流式生成                                             │ │
-│  └─────────────────────────────────────────────────────────┘ │
-│  ┌─────────────────────────────────────────────────────────┐ │
-│  │              Prompt 工程（Prompt Engineering）             │ │
-│  │  • 组件选择 Prompt                                      │ │
-│  │  • 布局生成 Prompt                                      │ │
-│  │  • 效果映射 Prompt                                      │ │
-│  └─────────────────────────────────────────────────────────┘ │
-│  ┌─────────────────────────────────────────────────────────┐ │
-│  │              组件选择（Component Selection）             │ │
-│  │  • 语义标签系统                                         │ │
-│  │  • 智能匹配算法                                         │ │
-│  │  • Fallback 机制                                        │ │
 │  └─────────────────────────────────────────────────────────┘ │
 └─────────────────────────────────────────────────────────────┘
 ```
@@ -369,7 +376,43 @@ export function useHybridState<T>(
 
 ### 4.1 Schema 定义系统
 
-**核心概念：** 使用 Pydantic 定义 Schema，确保类型安全
+> ⚠️ **[修订]** 原方案后端使用 Python + Pydantic。考虑到 2026 年 Web GenUI 生态已转向 TypeScript 全栈（Tambo、json-render、OpenUI 均为纯 TS），推荐**以下两套方案**，优先选择 TypeScript 方案以实现前后端 Schema 共享：
+
+**方案 A（推荐）：TypeScript + Zod（前后端 Schema 共享）**
+
+```typescript
+// schemas/component_schemas.ts  ← 前后端共用
+import { z } from 'zod'
+
+export const DataPoint = z.object({
+  label: z.string(),
+  value: z.number(),
+})
+
+export const ChartSchema = z.object({
+  type: z.enum(["bar", "line", "pie"]),
+  data: z.array(DataPoint),
+  title: z.string().optional(),
+  color: z.string().optional(),
+})
+
+export const ComponentDSL = z.object({
+  type: z.string(),
+  props: z.record(z.any()),
+  children: z.array(z.lazy((): z.ZodTypeAny => ComponentDSL)).optional(),
+})
+
+export const LayoutDSL = z.object({
+  type: z.enum(["grid", "flex", "stack"]),
+  children: z.array(ComponentDSL),
+  constraints: z.record(z.any()).optional(),
+})
+
+export type ChartProps = z.infer<typeof ChartSchema>
+export type ComponentDSLType = z.infer<typeof ComponentDSL>
+```
+
+**方案 B（备选）：Python + Pydantic（如已有 Python 基础设施）**
 
 ```python
 # schemas/component_schemas.py
@@ -395,11 +438,6 @@ class LayoutDSL(BaseModel):
     type: Literal["grid", "flex", "stack"]
     children: List[ComponentDSL]
     constraints: Optional[dict] = None
-
-class EffectDSL(BaseModel):
-    type: Literal["color", "animation", "size"]
-    target: str  # component ID
-    value: any
 ```
 
 ### 4.2 组件注册表（后端）
@@ -575,3 +613,12 @@ class PromptEngine:
 {{
   "layout_type": "grid",
   "
+---
+
+**方案修订时间**: 2026-04-01
+**主要修订内容**:
+1. 架构图数据流方向修正（前端层↑生成层 → 生成层↓协议层↓前端层）
+2. 4.1节 后端 Schema 系统双方案化（TypeScript+Zod 为主推，Python+Pydantic 作备选）
+3. 后端技术栈建议调整（TypeScript 优先，Python 备选）
+4. 协议层 Schema 验证注释更新（"Zod 或 Pydantic"）
+**报告版本**: v2.0（修订版）

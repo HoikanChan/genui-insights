@@ -1,8 +1,14 @@
-# Tambo 深度研究报告
+# Tambo 深度研究报告（修订版）
 
-> 研究日期：2026-03-31
+> 研究日期：2026-03-31（修订：2026-04-01）
 > 研究对象：Tambo (https://github.com/tambo-ai/tambo)
-> 版本：Tambo 1.0 (2026年2月10日发布)
+> 版本：活跃开发中，最近提交 2026-03-18；GitHub Stars 11,085+
+
+> ⚠️ **[修订说明]** 原报告整体结构完整、内容详实，以下几点需要更正：
+> 1. **后端技术栈描述有误**：Tambo 是**纯 TypeScript/Node.js 全栈项目**，不使用 Python/FastAPI。原报告在技术栈章节及其他分析文档中将 Tambo 列为"FastAPI（Python）"是严重错误。
+> 2. **多 LLM 支持范围**：原报告仅强调 OpenAI，实际 Tambo 支持 OpenAI、**Anthropic**、**Gemini**、**Mistral** 及任何 OpenAI 兼容提供商。
+> 3. **MCP 协议支持范围**：Tambo 支持**完整 MCP 协议**（tools、prompts、**elicitations**、**sampling**），不仅是工具调用。
+> 4. **版本标注**：原报告标注"Tambo 1.0 (2026年2月10日发布)"，实际 tambo-ai/tambo 仓库未见明确 1.0 版本标签，以实际 GitHub 仓库状态为准。
 
 ---
 
@@ -49,13 +55,14 @@ Tambo 在 Generative UI 领域代表了"深度集成 React"的路线，与 Copil
 
 | 属性 | 详情 |
 |------|------|
-| **开发团队** | Fractal Dynamics Inc. (Michael Milstead, Michael Magan) |
+| **开发团队** | Fractal Dynamics Inc. (tambo-ai) |
 | **首次发布** | 2025 年中期 |
-| **1.0 版本** | 2026 年 2 月 10 日 |
-| **技术栈** | React, TypeScript, Node.js |
+| **技术栈** | **TypeScript + React（前后端均为 JS/TS，无 Python）** |
 | **许可证** | MIT License |
 | **开源状态** | 完全开源 |
-| **云服务** | Tambo Cloud (可选) |
+| **云服务** | Tambo Cloud（可选，免费起步） |
+| **LLM 支持** | OpenAI、**Anthropic**、**Gemini**、**Mistral**、任何 OpenAI 兼容提供商 |
+| **Agent 框架** | LangChain、Mastra（可选，非必须）|
 
 **核心愿景：** 让应用适应于用户，而不是让用户适应于应用。
 
@@ -746,6 +753,39 @@ function ProgressiveTable({ rows }) {
 
 ### MCP 集成细节
 
+> ⚠️ **[修订]** 原报告对 MCP 集成的描述主要聚焦于工具（tools）调用。实际上 Tambo 支持**完整 MCP 协议**：
+> - **tools**：工具调用（原报告已描述）
+> - **prompts**：可复用提示模板
+> - **elicitations**：服务器发起的用户输入请求
+> - **sampling**：受控的 LLM 调用
+
+**现代 Tambo MCP 配置方式**（来自官方 README）：
+
+```typescript
+import { MCPTransport } from "@tambo-ai/react/mcp";
+
+const mcpServers = [
+  {
+    name: "filesystem",
+    url: "http://localhost:8261/mcp",
+    transport: MCPTransport.HTTP,
+  },
+  {
+    name: "linear",
+    url: "http://localhost:8262/mcp",
+    transport: MCPTransport.HTTP,
+  },
+];
+
+<TamboProvider
+  apiKey={process.env.NEXT_PUBLIC_TAMBO_API_KEY!}
+  components={components}
+  mcpServers={mcpServers}
+>
+  <App />
+</TamboProvider>
+```
+
 #### MCP 架构集成
 
 ```
@@ -985,13 +1025,12 @@ tambo.register({
 | **框架专注** | React | 框架无关 | UI 层 | 框架无关 |
 | **组件注册** | ✅ Zod Schemas | ✅ | ✅ | ❌ |
 | **流式 UI** | ✅ 原生支持 | ✅ | ✅ | ⚠️ 需自实现 |
-| **MCP 集成** | ✅ 原生 | ⚠️ 需适配器 | ❌ | ❌ |
+| **MCP 集成** | ✅ 完整协议 | ✅ AG-UI内置 | ❌ | ✅ v6 新增 |
 | **状态管理** | ✅ 内置 | ⚠️ 需外部库 | ⚠️ 需外部库 | ❌ |
 | **TypeScript** | ✅ 原生 | ✅ | ✅ | ✅ |
 | **云服务** | ✅ Tambo Cloud | ❌ | ❌ | ✅ Vercel AI |
 | **学习曲线** | 中 | 中-高 | 低 | 中 |
-| **社区规模** | 中 | 大 | 中 | 大 |
-| **成熟度** | 新兴 (1.0) | 成熟 | 成熟 | 成熟 |
+| **后端技术栈** | Node.js/TS | Node.js/TS | 任意 | Node.js/TS |
 
 ### 与 Vercel AI SDK 对比
 
@@ -1752,3 +1791,13 @@ const ParentComponent = () => {
   const [sharedState, setSharedState] = useState({})
 
 
+
+---
+
+**研究修订时间**: 2026-04-01
+**主要修订内容**:
+- 技术栈更正：Tambo 是纯 TypeScript/Node.js，无 Python/FastAPI
+- LLM 支持补充：增加 Anthropic、Gemini、Mistral
+- MCP 协议范围补充：完整协议（tools/prompts/elicitations/sampling）
+- 框架对比表更新：Vercel AI SDK v6 已新增 MCP 支持
+**报告版本**: v2.0（修订版）

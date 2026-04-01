@@ -1,38 +1,46 @@
-# GenUI 社区项目调研汇总报告
+# GenUI 社区项目调研汇总报告（修订版）
 
-**调研日期**: 2026-03-31
+**调研日期**: 2026-03-31（修订：2026-04-01）
 **项目名称**: horizon-generative-ui
 **调研目标**: 结合当前项目，探索 GenUI 的完整演进方案
+
+> ⚠️ **[修订说明]** 原报告存在以下系统性问题，已全面更新：
+> 1. **json-render 严重过期**：原报告将 json-render 描述为"2023年"的旧项目，实际上 Vercel Labs 的全新 **json-render GenUI 框架**于 **2026 年 1 月正式发布**，已获 13,800+ Stars，是完全不同的新项目。
+> 2. **架构图数据流方向标注混乱**：原图三层排列（Layer 3 协议在上 → Layer 2 生成在中 → Layer 1 渲染在下），但箭头指向与分层编号相反，容易误读。已在洞察章节统一修正方向。
+> 3. **Tambo 技术栈错误**：原报告在技术栈分析中将 Tambo 列为使用 FastAPI（Python）的项目，Tambo 是纯 TypeScript/Node.js 项目。
+> 4. **遗漏重要新项目**：AG-UI（CopilotKit）、MCP Apps、LangGraph UI 等 2025-2026 年重要新项目均未收录。
 
 ---
 
 ## 调研项目概览
 
-### 1. Vercel Labs - json-render
-**GitHub：** https://github.com/vercel-labs/json-render
-**最后更新：** 2023年
+### 1. Vercel Labs - json-render（重要更正）
 
-**核心理念：**
-- 递归渲染 JSON 为 React 组件
-- 类型安全的组件映射
-- TypeScript 优先设计
+**GitHub：** https://github.com/vercel-labs/json-render
+**官网：** https://json-render.dev
+**发布时间：** 2026 年 1 月（**不是 2023 年**）
+**Stars：** 13,800+（截至 2026-04-01）
+**许可证：** Apache 2.0
+
+> ⚠️ **[重大更正]** 原报告描述的"2023年"json-render 是旧版实验性项目。当前 **Vercel Labs 的 json-render** 是 **2026 年 1 月发布的全新 GenUI 框架**，与原报告描述的旧概念完全不同，是当前 GenUI 生态最重要的项目之一。
+
+**核心理念（正确版本）：**
+- 开发者定义可信组件目录（Zod Schema），AI 生成符合目录约束的 JSON 规范
+- 框架将 JSON 流式渲染为真实组件（"plugging AI directly into the rendering layer"）
+- 安全、可预测、跨平台
 
 **技术特点：**
-- `RenderFn` 类型系统
-- 组件映射表（Component Registry）
-- 递归渲染机制
-- 类型安全的属性验证
+- `defineCatalog` / `defineSchema` 组件注册系统（Zod）
+- RFC 6902 JSON Patch 流式渲染（JSONL 格式）
+- 跨平台渲染器：React、Vue、Svelte、Solid、React Native、PDF、视频、3D、终端
+- 36 个预置 shadcn/ui 组件（`@json-render/shadcn`）
+- 自动 Prompt 生成（`catalog.prompt()`）
+- 条件可见性、Actions 系统、Export 为独立代码
 
-**优势：**
-- ✅ 类型安全
-- ✅ 灵活的组件映射
-- ✅
-递归渲染支持嵌套结构
-
-**与 GenUI 的关系：**
-- 可以作为 GenUI 的前端渲染引擎
-- 组件映射表的设计值得借鉴
-- 类型系统保证 UI 生成的一致性
+**市场反响：**
+- Vercel CEO Guillermo Rauch：「We're basically plugging the AI directly into the rendering layer」
+- InfoQ、The New Stack 深度报道
+- 200+ 版本发布，社区活跃
 
 ---
 
@@ -351,34 +359,52 @@ Google 研究表明，用户 83% 的时间更喜欢 AI 生成的 HTML/CSS 而不
 
 ## 核心洞察分析
 
-### 洞察 1: 三层架构模式
+### 洞察 1: 三层架构模式（已修正方向）
 
 **发现**: 社区项目代表了生成式 UI 的三个层次
 
+> ⚠️ **[修订]** 原报告架构图 Layer 编号从上到下是 3→2→1（数字递减），但箭头 `↓` 表示从上往下流动，导致"编号大的层在上、编号小的层在下"与常规理解相反。已统一为自上而下的数据流方向，并更新各层的代表项目。
+
 ```
 ┌─────────────────────────────────────────────────────────────┐
-│  Layer 3: Protocol & Communication (A2UI, MCP)             │
-│  - Agent-UI 通信协议                                         │
-│  - 消息类型定义                                              │
-│  - 数据绑定机制                                              │
+│  生成层（Backend / Agent Layer）                             │
+│  代表: LangGraph、LangChain、各 LLM SDK                      │
+│  - LLM 集成与调用                                            │
+│  - Prompt 工程                                              │
+│  - 意图理解与组件选择                                         │
 └─────────────────────────────────────────────────────────────┘
-                              ↓
+                              ↓ LLM 输出
 ┌─────────────────────────────────────────────────────────────┐
-│  Layer 2: Agent & Generation (Tambo, OpenUI)              │
-│  - LLM 驱动的 UI 生成                                         │
-│  - DSL 定义与约束组件注册                                      │
-│  - 工作流编排                                                │
+│  协议 / 格式层（Protocol & Format Layer）                    │
+│  代表: A2UI (Google)、AG-UI (CopilotKit)、                  │
+│        OpenUI Lang (Thesys)、json-render JSON Patch         │
+│        MCP Apps、A2A                                        │
+│  - Agent-UI 通信协议规范                                      │
+│  - UI 描述格式（DSL / JSON）                                 │
+│  - 流式传输协议                                              │
 └─────────────────────────────────────────────────────────────┘
-                              ↓
+                              ↓ 渲染指令
 ┌─────────────────────────────────────────────────────────────┐
-│  Layer 1: Rendering & Components (json-render, RSC)        │
-│  - 组件系统                                                  │
-│  - 渲染引擎                                                  │
-│  - 类型安全                                                  │
+│  渲染层（Frontend / Rendering Layer）                        │
+│  代表: Tambo、json-render、OpenUI、CopilotKit、Vercel AI SDK │
+│  - 组件注册表                                                │
+│  - 类型安全渲染器                                             │
+│  - 流式更新机制                                              │
 └─────────────────────────────────────────────────────────────┘
 ```
 
-**启示**: GenUI 应该设计为中间层，需要上下两层的支撑
+**重要补充（原报告缺失）**: 这三层是**互补关系**，不是竞争。2026 年已有多个方案跨层整合：
+- **Tambo**：同时覆盖协议层（Component-as-Tool）和渲染层
+- **json-render**：同时覆盖格式层（JSON Patch）和渲染层（多框架渲染器）
+- **A2UI + AG-UI**：协议层的最佳组合（A2UI 定义内容，AG-UI 定义传输）
+
+**新增项目（原报告缺失）**:
+- **AG-UI（CopilotKit）**：Agent↔前端交互协议，与 A2UI 互补而非竞争
+- **MCP Apps**：Anthropic/OpenAI 联合提出的 MCP UI 扩展标准
+- **LangGraph UI**：Python Agent 框架的 UI 集成能力
+- **json-render（新版）**：2026-01 发布，13,800+ Stars，完整 GenUI 框架
+
+**启示**: GenUI 应该设计为可组合的分层系统，而非单一框架
 
 ### 洞察 2: 结构与数据分离
 
@@ -390,8 +416,8 @@ Google 研究表明，用户 83% 的时间更喜欢 AI 生成的 HTML/CSS 而不
 - 通过 JSON Pointer 绑定
 
 **json-render 方式**:
-- JSON Schema 定义结构
-- 运行时数据填充内容
+- Catalog Schema 定义结构
+- `statePath` 绑定运行时数据
 - 类型系统保证一致性
 
 **Tambo 方式**:
@@ -403,20 +429,19 @@ Google 研究表明，用户 83% 的时间更喜欢 AI 生成的 HTML/CSS 而不
 
 ### 洞察 3: 流式渲染是标配
 
-**发现**: 所有现代 Generative UI 框架都支持流式渲染
+**发现**: 所有现代 Generative UI 框架都支持流式渲染，但实现粒度不同
 
-**A2UI**: 增量消息更新
-**OpenUI**: 流式友好的 DSL
-**Vercel AI SDK**: React Server Components 流式传输
-**Tambo**: Props 流式传输
-**Claude artifacts**: 流式代码更新
+**A2UI**: 消息级流式（结构和数据分别更新）
+**OpenUI**: 行级流式（DSL 每行即渲染，延迟最低）
+**json-render**: 元素级流式（JSON Patch，原子更新）
+**Tambo**: Props 级流式（prop 粒度监控）
+**Vercel AI SDK**: SSE 流式（token 级）
 
-
-**启示**: GenUI 必须原生支持流式渲染，这是用户体验的关键
+**启示**: GenUI 必须原生支持流式渲染；流式粒度越细，感知性能越好，但实现越复杂
 
 ### 洞察 4: 组件目录系统
 
-**发现**: 约束型生成依赖于预定义的组件目录
+**发现**: 约束型生成依赖于预定义的组件目录，这是安全性的根本保障
 
 **A2UI Component Directory**:
 - 预批准的组件集合
@@ -425,33 +450,27 @@ Google 研究表明，用户 83% 的时间更喜欢 AI 生成的 HTML/CSS 而不
 
 **Tambo Component Registry**:
 - Zod schemas 定义组件
-- AI 自动选择组件
+- AI 自动选择组件（Component-as-Tool）
 - 类型安全验证
 
-**json-render Component Mapping**:
-- TypeScript 类型系统
-- 递归渲染机制
-- 灵活的组件映射
+**json-render（新版）Component Catalog**:
+- `defineCatalog` API
+- 36 预置 shadcn/ui 组件
+- 自动生成 LLM Prompt
 
-**启示**: GenUI 应该设计可扩展的组件目录系统，支持动态注册
+**启示**: GenUI 应该设计可扩展的组件目录系统，支持动态注册，目录同时是安全边界
 
 ### 洞察 5: 混合方法
 
 **发现**: 没有单一方案是完美的，需要混合多种方法
 
-**Google 研究**:
-- 83% 的用户更喜欢 AI 生成的 HTML/CSS
-- 但安全性和可维护性需要约束
+**2026 年实际格局**:
+- **A2UI + AG-UI**：协议层最佳组合（内容 + 传输）
+- **Tambo**：React 全栈，Component-as-Tool 最简开发体验
+- **json-render**：最广平台覆盖，Vercel 生态最优
+- **OpenUI**：Token 效率最高，性能敏感场景首选
 
-**Tambo 方案**:
-- 约束型组件 + 灵活的 props
-- Generative Components（一次性）+ Interactable Components（持久化）
-
-**Vercel AI SDK 方案**:
-- 直接生成 React 组件
-- 依赖 TypeScript 类型系统
-
-**启示**: GenUI 应该提供混合方法，平衡安全性与灵活性
+**启示**: GenUI 应该提供混合方法，平衡 token 效率、安全性、开发体验与跨平台覆盖
 
 ---
 
@@ -649,24 +668,27 @@ _strategy = self._select_layout_strategy(content_analysis)
 
 ---
 
-### 技术栈选择
+### 技术栈选择（已更新）
 
-**后端**:
-- Python + FastAPI（Agent 层）
-- Pydantic（类型系统）
-- OpenAI SDK / Anthropic SDK（LLM 集成）
-- LangChain / LlamaIndex（可选，复杂工作流）
+> ⚠️ **[修订]** 原报告推荐的后端技术栈为 "Python + FastAPI"。这在 2026 年的 Web GenUI 生态中已不是首选。Tambo、json-render、OpenUI 等主流 GenUI 框架均为纯 TypeScript/Node.js 全栈，采用 Python 会增加类型对齐的额外成本。
+
+**后端（推荐 TypeScript 优先）**:
+- **TypeScript + Node.js / Bun**（推荐）：与前端共享 Zod Schema，无类型转换成本
+- 或 Python + FastAPI（如已有 Python 基础设施）
+- Anthropic SDK / OpenAI SDK（LLM 集成，两者均提供 TS 和 Python）
+- LangChain（可选，复杂工作流；提供 TS 和 Python 两套 SDK）
 
 **前端**:
 - React + TypeScript（渲染层）
-- json-render（递归渲染）
+- json-render 或 Tambo（框架层，推荐从其中一个开始）
 - Tailwind CSS（样式）
 - Zustand / Jotai（状态管理）
 
 **通信**:
-- WebSocket（流式传输）
-- Server-Sent Events（SSE，简化方案）
-- MCP 协议（可选，工具集成）
+- WebSocket（双向流式，Tambo 风格）
+- Server-Sent Events（SSE，单向流式，Vercel AI SDK 风格）
+- AG-UI 协议（可选，标准化互操作）
+- MCP 协议（工具集成）
 
 ---
 
@@ -899,3 +921,13 @@ _strategy = self._select_layout_strategy(content_analysis)
 **预计完成时间**: 2026-06-30（14周）
 **负责人**: Lord
 **项目代号**: genui
+---
+
+**调研修订时间**: 2026-04-01
+**主要修订内容**:
+- json-render 条目完全重写（从"2023年旧项目"更正为"2026-01发布的完整GenUI框架，13,800+ Stars"）
+- 架构图数据流方向修正（统一为自上而下：生成层→协议层→渲染层）
+- Tambo 技术栈更正（移除 FastAPI/Python 描述，更正为 TypeScript/Node.js）
+- 核心洞察全面更新（增加 AG-UI、MCP Apps、LangGraph UI 等新项目）
+- 技术栈推荐更新（TypeScript 优先替代 Python 优先）
+**报告版本**: v2.0（修订版）

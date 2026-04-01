@@ -1,8 +1,21 @@
-# OpenUI 项目调研报告
+# OpenUI 项目调研报告（修订版）
 
 **项目地址**: https://github.com/thesysdev/openui
-**调研时间**: 2026-03-31
+**官网**: https://www.openui.com
+**调研时间**: 2026-03-31（修订：2026-04-01）
 **调研目标**: 分析UI生成架构、组件库设计、布局算法、样式生成策略、扩展性设计
+**许可证**: MIT | **开发者**: Thesys（商业公司）
+
+> ⚠️ **[修订说明]** 原报告存在以下关键错误，已全部纠正：
+> 1. **技术栈描述不完整**：OpenUI 是纯 TypeScript/React monorepo，无任何 Python 组件。原报告未明确说明这一点，并在其他文档（genui-insights.md）中错误地将 Python 伪代码归属于 OpenUI。
+> 2. **"语义标签系统（SemanticTags）"归属错误**：原 genui-insights.md 将 `urgency/importance/category` 等语义标签系统归属于 OpenUI，这是**虚构的功能**，OpenUI 实际不包含此特性。
+> 3. **Token 节省数据比较基准不明确**：原报告笼统说"比 JSON 节省 67%"，实际上基准是"比 Vercel JSON-Render 节省 67.1%"（官方 benchmark，使用 tiktoken GPT-5 编码器，7 个真实 UI 场景）。
+> 4. **项目来源混淆**：OpenUI by Thesys（thesysdev/openui）与 W&B OpenUI（wandb/openui，截图转代码工具）及 W3C Open UI 社区组是完全不同的三个项目。
+
+**注意命名区分**：
+- **OpenUI by Thesys**（`github.com/thesysdev/openui`）：本报告研究对象，生成式 UI 框架
+- **W&B OpenUI**（`github.com/wandb/openui`）：同名但不同项目，截图→代码工具
+- **Open UI（W3C 社区组）**（`github.com/openui/open-ui`）：Web 标准组织，完全不相关
 
 ---
 
@@ -18,11 +31,17 @@ OpenUI 是一个基于 React 的生成式 UI 框架，核心思想是让 LLM 通
 - 🎨 内置 30+ UI 组件
 - 💬 开箱即用的聊天布局
 
-**技术栈**:
+**技术栈**（已更正）：
+- **TypeScript / JavaScript（全栈，无 Python）**
 - React 19+
 - Zod（类型验证）
 - Zustand（状态管理）
 - Tailwind CSS（可选）
+
+**商业模式**：
+- OpenUI 框架本身 MIT 开源
+- **Thesys C1** 是基于 OpenUI 构建的商业 API 产品（OpenAI 兼容端点）
+- C1 免费层：5,000 次 API 调用/月；付费计划起价 $49/月
 
 ---
 
@@ -174,16 +193,17 @@ JSON 对于 UI 生成来说非常冗长。每个元素都重复 "component"、"p
 root = Card("Dashboard", [Button("Click Me")])
 ```
 
-**Token 节省**：
+**Token 节省**（官方 Benchmark，tiktoken GPT-5 编码器，7 个真实 UI 场景）：
 - 消除冗余的 "component" 和 "props" 键
 - 使用位置参数而非命名参数
 - 简化的数组语法
-- **实际节省约 67% tokens**
+- **比 Vercel JSON-Render 节省 67.1% tokens**（注：原报告笼统说"比 JSON 节省 67%"不够准确，实际比较基准是 json-render 的 JSON Patch 格式）
+- 比 YAML 节省 61.4%，比 Thesys C1 JSON 节省 65.4%
 
-**性能对比**（60 tokens/sec 流式）：
-- JSON: 14.2 秒完成
-- OpenUI Lang: 4.9 秒完成
-- **提升 65% 的速度**
+**性能对比**（假设 60 tokens/sec 流式，实际延迟还受 TTFT 和网络影响）：
+- JSON-Render 格式: ~14.2 秒完成（复杂 UI）
+- OpenUI Lang: ~4.9 秒完成（复杂 UI）
+- **最高 3.0× 更快**（联系人表单等简单场景）
 
 **2. 流式优先设计**
 
@@ -1361,3 +1381,12 @@ OpenUI Lang 是生成式 UI 领域的一个重要创新。它证明了：
 **LUI → Agent（输出 OpenUI Lang）→ Interface（解析和渲染）**
 
 这个架构分离了关注点，让每个部分都做它最擅长的事。
+---
+
+> ⚠️ **[修订附注]** 原报告整体技术描述准确，主要需要纠正以下两点：
+> 1. **技术栈**：OpenUI 是纯 TypeScript/React 项目，无任何 Python 组件。在其他分析文档（genui-insights.md、genui-community-research.md）中将 OpenUI 归入 Python/FastAPI 后端阵营是错误的。
+> 2. **Token 比较基准**：67% 的节省是相对于 **Vercel JSON-Render** 格式，而非泛泛的"JSON"。官方 Benchmark 使用 tiktoken GPT-5 编码器，横跨 7 个真实 UI 场景，方法论透明可复现（见 `benchmarks/` 目录）。
+> 3. **"语义标签系统"警告**：如果在其他文档中看到将 `SemanticTags`（urgency/importance/category 等）归属于 OpenUI 的描述，那些内容是**虚构的**，OpenUI 实际不包含此功能。
+
+**调研修订时间**: 2026-04-01
+**报告版本**: v2.0（修订版）
