@@ -1,1754 +1,702 @@
 # Tambo 深度研究报告
 
-> 研究日期：2026-03-31
-> 研究对象：Tambo (https://github.com/tambo-ai/tambo)
-> 版本：Tambo 1.0 (2026年2月10日发布)
+> 研究日期：2026-03-31  
+> 研究对象：[tambo-ai/tambo](https://github.com/tambo-ai/tambo)  
+> SDK 版本：`@tambo-ai/react` v1.2.x（npm 当前最新）  
+> 数据来源：官方源码、官方文档、真实 SSE 抓包数据
 
 ---
 
 ## 目录
 
-1. [执行摘要](#执行摘要)
-2. [Tambo 概览](#tambo-概览)
-3. [架构设计](#架构设计)
-4. [核心概念](#核心概念)
-5. [工作流程详解](#工作流程详解)
-6. [实现细节](#实现细节)
+1. [项目概览](#项目概览)
+2. [核心架构](#核心架构)
+3. [数据格式（核心）](#数据格式核心)
+4. [两种组件模式](#两种组件模式)
+5. [完整请求流程](#完整请求流程)
+6. [SDK API 参考](#sdk-api-参考)
 7. [与其他框架对比](#与其他框架对比)
-8. [优势与局限性](#优势与局限性)
-9. [可借鉴的设计模式](#可借鉴的设计模式)
-10. [最佳实践建议](#最佳实践建议)
-11. [未来展望](#未来展望)
+8. [设计模式总结](#设计模式总结)
 
 ---
 
-## 执行摘要
+## 项目概览
 
-Tambo 是一个专为 React 设计的生成式 UI 框架，由 Fractal Dynamics Inc. 开发，于 2026 年 2 月 10 日发布 1.0 稳定版。其核心创新在于将 React 组件转换为 LLM 可调用的工具，使 AI 能够动态生成和更新真实的 UI 组件，而不仅仅是返回文本。
-
-**关键特性：**
-- 🎯 React 专用，深度集成
-- 🔄 支持流式 UI 更新
-- 🛠️ 基于 Zod schemas 的类型安全组件注册
-- 🌐 原生支持 MCP (Model Context Protocol)
-- 📊 两种组件模式：Generative（一次性）和 Interactable（可交互）
-- ☁️ 可自托管或使用 Tambo Cloud
-
-**市场地位：**
-- GitHub Stars: 10,000+
-- 处理消息数：500,000+
-- 采用者：Zapier、Rocket Money、Solink 等
-
-Tambo 在 Generative UI 领域代表了"深度集成 React"的路线，与 CopilotKit 的"框架无关"路线和 assistant-ui 的"纯 UI 层"路线形成鲜明对比。
-
----
-
-## Tambo 概览
-
-### 基本信息
+Tambo 是一个专为 React 设计的 Generative UI 框架，其核心理念是：**将 React 组件注册为 LLM 可调用的工具，让 AI 在对话中动态决定渲染哪个组件、传什么 props**。
 
 | 属性 | 详情 |
 |------|------|
-| **开发团队** | Fractal Dynamics Inc. (Michael Milstead, Michael Magan) |
-| **首次发布** | 2025 年中期 |
-| **1.0 版本** | 2026 年 2 月 10 日 |
-| **技术栈** | React, TypeScript, Node.js |
-| **许可证** | MIT License |
-| **开源状态** | 完全开源 |
-| **云服务** | Tambo Cloud (可选) |
+| **GitHub 组织** | tambo-ai |
+| **主包** | `@tambo-ai/react` |
+| **技术栈** | React + NestJS + Vercel AI SDK + Drizzle + PostgreSQL |
+| **许可证** | MIT |
+| **仓库结构** | Turborepo monorepo |
+| **部署方式** | Tambo Cloud（托管）或 Docker 自托管 |
 
-**核心愿景：** 让应用适应于用户，而不是让用户适应于应用。
+**核心愿景**：让应用适应用户，而不是让用户适应应用。
 
-### 主要功能
-
-1. **组件即工具**：将 React 组件注册为 LLM 可调用的工具
-2. **流式生成**：支持 UI 的实时流式更新
-3. **状态管理**：组件可以持久化并在多轮对话中更新
-4. **MCP 集成**：原生支持 Model Context Protocol
-5. **类型安全**：基于 Zod 的运行时类型验证
-
-### 典型应用场景
-
-- 📊 **数据仪表板**：AI 生成可交互的图表和表格
-- 📝 **项目管理**：动态创建任务、看板卡片
-- 🛒 **电商**：生成产品推荐卡片、购物车
-- 🔍 **搜索助手**：展示富媒体搜索结果
-- 📈 **分析工具**：实时数据可视化
-
----
-
-## 架构设计
-
-### 整体架构图
+### 仓库结构
 
 ```
-┌─────────────────────────────────────────────────────────────────┐
-│                        用户浏览器                                │
-│  ┌──────────────────────────────────────────────────────────┐  │
-│  │                    React 应用                            │  │
-│  │  ┌──────────────┐  ┌──────────────┐  ┌──────────────┐ │  │
-│  │  │  Tambo       │  │  组件注册    │  │  UI 渲染     │ │  │
-│  │  │  Client SDK  │  │  (Zod)       │  │  (React)     │ │  │
-│  │  └──────┬───────┘  └──────┬───────┘  └──────┬───────┘ │  │
-│  └─────────┼──────────────────┼──────────────────┼──────────┘  │
-└────────────┼──────────────────┼──────────────────┼─────────────┘
-             │                  │                  │
-             │ WebSocket/HTTP   │                  │
-             ▼                  │                  │
-┌─────────────────────────────────────────────────────────────────┐
-│                      Tambo Backend                             │
-│  ┌──────────────────────────────────────────────────────────┐  │
-│  │              Agent 编排服务器                              │  │
-│  │  ┌──────────────┐  ┌──────────────┐  ┌──────────────┐ │  │
-│  │  │  工具解析器  │  │  状态管理    │  │  流式处理    │ │  │
-│  │  └──────┬───────┘  └──────┬───────┘  └──────┬───────┘ │  │
-│  └─────────┼──────────────────┼──────────────────┼──────────┘  │
-└────────────┼──────────────────┼──────────────────┼─────────────┘
-             │                  │                  │
-             │                  │                  │
-             ▼                  ▼                  ▼
-┌─────────────────────────────────────────────────────────────────┐
-│                    外部服务层                                   │
-│  ┌──────────────┐  ┌──────────────┐  ┌──────────────┐         │
-│  │  LLM API     │  │  MCP 服务器  │  │  自定义工具  │         │
-│  │  (OpenAI/    │  │  (可选)      │  │  (业务逻辑)  │         │
-│  │   Anthropic) │  │              │  │              │         │
-│  └──────────────┘  └──────────────┘  └──────────────┘         │
-└─────────────────────────────────────────────────────────────────┘
-```
-
-### 核心组件详解
-
-#### 1. Tambo Client SDK
-
-**职责：**
-- 组件注册和元数据管理
-- 与后端建立连接（WebSocket/HTTP）
-- 处理流式 UI 更新
-- 管理组件状态
-
-**关键功能：**
-```typescript
-// 组件注册
-tambo.register({
-  name: 'showChart',
-  component: ChartComponent,
-  schema: z.object({
-    data: z.array(z.object({
-      label: z.string(),
-      value: z.number()
-    })),
-    type: z.enum(['bar', 'line', 'pie'])
-  })
-})
-```
-
-#### 2. 组件注册系统（基于 Zod）
-
-**工作原理：**
-1. 开发者使用 Zod schema 定义组件的输入参数
-2. Tambo 将 schema 转换为 LLM function calling 格式
-3. LLM 根据描述选择并调用组件
-4. 运行时验证确保类型安全
-
-**示例：**
-```typescript
-import { z } from 'zod'
-
-const weatherSchema = z.object({
-  city: z.string().describe("城市名称"),
-  unit: z.enum(['celsius', 'fahrenheit']).default('celsius'),
-  showForecast: z.boolean().default(false)
-})
-
-tambo.register({
-  name: 'weatherWidget',
-  description: '显示天气信息的小部件',
-  schema: weatherSchema,
-  component: WeatherWidget
-})
-```
-
-#### 3. Agent 编排服务器
-
-**职责：**
-- 管理对话状态和上下文
-- 协调 LLM 调用
-- 处理工具调用链
-- 流式响应管理
-
-**部署选项：**
-- **自托管**：Docker 容器部署
-- **Tambo Cloud**：托管服务（免费额度 + 付费扩展）
-
-#### 4. 流式处理引擎
-
-**实现机制：**
-- 使用 Server-Sent Events (SSE) 或 WebSocket
-- 增量式 UI 更新
-- 部分渲染支持
-- 乐观更新（Optimistic Updates）
-
-**流程：**
-```
-LLM Token Stream
-    ↓
-解析器（识别工具调用）
-    ↓
-组件实例化
-    ↓
-增量 UI 更新
-    ↓
-React Re-render
-```
-
-#### 5. MCP 集成层
-
-**功能：**
-- 将 MCP 工具映射为 Tambo 组件
-- 支持动态工具发现
-- 统一的工具调用接口
-
----
-
-## 核心概念
-
-### 1. Generative Components（生成式组件）
-
-**定义：**
-一次性渲染的组件，用于展示 AI 生成的静态内容。
-
-**特点：**
-- ✅ 渲染一次后不再更新
-- ✅ 适合展示结果、图表、卡片
-- ✅ 无状态或状态完全由 AI 控制
-- ✅ 简单直接
-
-**使用场景：**
-```typescript
-// 一次性显示分析结果
-tambo.register({
-  name: 'analysisReport',
-  type: 'generative',
-  component: AnalysisReport,
-  schema: z.object({
-    metrics: z.object({
-      revenue: z.number(),
-      growth: z.number(),
-      customers: z.number()
-    }),
-    insights: z.array(z.string())
-  })
-})
-```
-
-**示例输出：**
-```
-用户：分析上个月的销售数据
-
-AI：[调用 analysisReport 工具]
-    ↓
-渲染：AnalysisReport 组件（包含图表和关键指标）
-```
-
-### 2. Interactable Components（可交互组件）
-
-**定义：**
-持久化的、可交互的组件，可以在多轮对话中更新状态。
-
-**特点：**
-- ✅ 组件实例持久存在
-- ✅ 用户可以直接交互（点击、输入等）
-- ✅ AI 可以通过工具调用更新组件状态
-- ✅ 支持双向数据绑定
-- ✅ 适合表单、列表、仪表板
-
-**使用场景：**
-```typescript
-// 持久化的待办事项列表
-tambo.register({
-  name: 'todoList',
-  type: 'interactable',
-  component: TodoList,
-  schema: z.object({
-    items: z.array(z.object({
-      id: z.string(),
-      text: z.string(),
-      completed: z.boolean()
-    }))
-  }),
-  actions: {
-    addItem: z.object({
-      text: z.string()
-    }),
-    toggleItem: z.object({
-      id: z.string()
-    }),
-    removeItem: z.object({
-      id: z.string()
-    })
-  }
-})
-```
-
-**交互流程：**
-```
-用户：创建一个待办事项列表
-
-AI：[调用 todoList 创建，初始状态为空]
-    ↓
-渲染：TodoList 组件（持久化在 UI 中）
-
-用户：[直接在 UI 中添加任务]
-    ↓
-更新：TodoList 更新状态
-
-用户：让 AI 添加一个任务
-
-AI：[调用 todoList.addItem]
-    ↓
-更新：TodoList 组件通过 AI 更新
-```
-
-### 3. 组件状态管理
-
-**状态类型：**
-
-| 状态类型 | 说明 | 持久化 | 可被 AI 更新 |
-|----------|------|--------|--------------|
-| **Local State** | 组件内部状态 | ❌ | ❌ |
-| **Shared State** | 跨组件共享状态 | ✅ | ✅ |
-| **AI State** | 完全由 AI 控制 | ✅ | ✅ |
-
-**状态同步机制：**
-```
-┌─────────────┐         ┌─────────────┐
-│  React UI   │ ←──────→ │  Tambo     │
-│  (用户操作) │  WebSocket│  Backend   │
-└─────────────┘         └──────┬──────┘
-                              │
-                        ┌─────▼─────┐
-                        │  LLM      │
-                        │  (AI 更新) │
-                        └───────────┘
-```
-
-### 4. 流式传输
-
-**流式类型的区别：**
-
-1. **文本流式**：传统的 token-by-token 文本生成
-2. **UI 流式**：组件的增量式渲染
-3. **混合流式**：文本和 UI 混合流式输出
-
-**流式 UI 更新示例：**
-```typescript
-// AI 生成一个长表格，逐行流式更新
-tambo.register({
-  name: 'dataTable',
-  component: DataTable,
-  streaming: true,
-  schema: z.object({
-    rows: z.array(z.object({
-      id: z.string(),
-      name: z.string(),
-      value: z.number()
-    }))
-  })
-})
-
-// 流式更新过程
-// 第 1 批：渲染表头 + 前 5 行
-// 第 2 批：追加 5 行
-// 第 3 批：追加最后 5 行 + 完成状态
+tambo/
+├── react-sdk/          # @tambo-ai/react，开发者使用的 SDK
+├── cli/                # tambo CLI 工具
+├── create-tambo-app/   # 脚手架工具
+├── showcase/           # 演示应用
+├── docs/               # 文档站
+├── apps/
+│   ├── web/            # Tambo Cloud 前端（Next.js）
+│   └── api/            # Tambo Cloud 后端（NestJS）
+└── packages/
+    ├── backend/        # LLM 调用 + 流式处理逻辑
+    ├── core/           # 纯工具库（验证、JSON、加密等）
+    └── db/             # Drizzle schema + 数据库操作
 ```
 
 ---
 
-## 工作流程详解
+## 核心架构
 
-### 完整请求流程
+### 整体数据流
 
 ```
-┌─────────────────────────────────────────────────────────────────┐
-│ 步骤 1：初始化                                                   │
-├─────────────────────────────────────────────────────────────────┤
-│ 1.1 React 应用加载                                              │
-│ 1.2 Tambo Client SDK 初始化                                      │
-│ 1.3 注册所有组件（生成 Zod schemas）                              │
-│ 1.4 连接到 Tambo Backend                                         │
-│ 1.5 发送组件元数据到后端                                          │
-└─────────────────────────────────────────────────────────────────┘
-                              ↓
-┌─────────────────────────────────────────────────────────────────┐
-│ 步骤 2：用户输入                                                 │
-├─────────────────────────────────────────────────────────────────┤
-│ 2.1 用户在聊天框输入消息                                          │
-│ 2.2 Client 将消息发送到 Backend                                   │
-│ 2.3 Backend 添加消息到对话历史                                   │
-└─────────────────────────────────────────────────────────────────┘
-                              ↓
-┌─────────────────────────────────────────────────────────────────┐
-│ 步骤 3：LLM 处理                                                 │
-├─────────────────────────────────────────────────────────────────┤
-│ 3.1 Backend 构建提示词（包含对话历史 + 工具定义）                  │
-│ 3.2 调用 LLM API（OpenAI/Anthropic 等）                          │
-│ 3.3 LLM 返回响应（可能包含工具调用）                              │
-└─────────────────────────────────────────────────────────────────┘
-                              ↓
-┌─────────────────────────────────────────────────────────────────┐
-│ 步骤 4：工具调用处理                                             │
-├─────────────────────────────────────────────────────────────────┤
-│ 4.1 解析 LLM 返回的工具调用                                       │
-│ 4.2 验证参数（使用 Zod schema）                                   │
-│ 4.3 执行工具逻辑（或通知客户端渲染组件）                            │
-│ 4.4 将工具结果返回给 LLM（如果需要继续对话）                       │
-└─────────────────────────────────────────────────────────────────┘
-                              ↓
-┌─────────────────────────────────────────────────────────────────┐
-│ 步骤 5：UI 更新                                                  │
-├─────────────────────────────────────────────────────────────────┤
-│ 5.1 Backend 发送组件渲染指令到 Client                             │
-│ 5.2 Client 解析指令                                              │
-│ 5.3 React 渲染/更新组件                                           │
-│ 5.4 如果是流式，重复 3-5 步骤直到完成                             │
-└─────────────────────────────────────────────────────────────────┘
-                              ↓
-┌─────────────────────────────────────────────────────────────────┐
-│ 步骤 6：用户交互（可选）                                          │
-├─────────────────────────────────────────────────────────────────┤
-│ 6.1 用户与 Interactable Component 交互                            │
-│ 6.2 Client 捕获交互事件                                           │
-│ 6.3 发送状态更新到 Backend                                        │
-│ 6.4 Backend 更新组件状态                                          │
-│ 6.5 返回步骤 3（继续对话）                                        │
-└─────────────────────────────────────────────────────────────────┘
+用户输入
+  │
+  ▼
+React SDK（useTamboThreadInput）
+  │  HTTP POST
+  ▼
+Tambo Backend（NestJS API）
+  │
+  ├── acquireRunLock()        防止并发 run
+  ├── LLM 调用（Vercel AI SDK）
+  │     └── Tool Call 流式输出（组件 props JSON）
+  ├── ComponentStreamTracker  增量 JSON 解析
+  │
+  ▼ SSE 事件流（AG-UI 协议 + tambo.component.* 扩展）
+  │
+React SDK（streamReducer / eventaccumulator）
+  │
+  ▼
+ComponentRenderer
+  │  RFC 6902 JSON Patch 累积 apply
+  ▼
+React 组件渲染（逐 prop 更新）
 ```
 
-### 工具调用示例
+### Provider 层级（TamboProvider 内部）
 
-**场景：用户请求查看销售数据**
+`TamboProvider` 是一个复合 Provider，内部按顺序嵌套：
 
-```typescript
-// 1. 用户输入
-用户：显示上个月的销售数据，按地区分组
+```
+TamboClientProvider         → API 客户端 + 认证
+  TamboRegistryProvider     → 组件 & 工具注册表
+    TamboContextHelpersProvider   → contextHelpers 管理
+      TamboContextAttachmentProvider
+        TamboInteractableProvider → Interactable 组件追踪
+          TamboConfigContext
+            TamboStreamProvider   → 流式状态管理
+              TamboThreadInputProvider → 共享输入状态
+```
 
-// 2. Backend 构建提示词
-const prompt = `
-对话历史：
-[之前的对话...]
+---
 
-可用工具：
-- showSalesChart: 显示销售图表
-  参数：
-    - data: 销售数据数组数组
-    - groupBy: 分组方式 (region/product/category)
-    - chartType: 图表类型 (bar/line/pie)
+## 数据格式（核心）
 
-用户请求：显示上个月的销售数据，按地区分组
-`
+这是 Tambo 最关键的部分，也是理解整个系统的钥匙。Tambo 的数据格式分为三层叠加。
 
-// 3. LLM 响应（包含工具调用）
+### 第一层：SSE（传输协议）
+
+所有后端到前端的数据，均通过 **Server-Sent Events** 传输，每行格式为：
+
+```
+data: {...JSON...}\n\n
+```
+
+这是单向流（服务端 → 客户端），不是 WebSocket。
+
+---
+
+### 第二层：AG-UI 事件协议（外壳格式）
+
+每条 SSE 消息都是一个符合 **AG-UI（Agent-User Interaction Protocol）** 规范的 JSON 事件。AG-UI 是 CopilotKit 主导的开放协议，tambo 在其之上扩展了组件相关事件。
+
+标准 AG-UI 事件示例（来自真实抓包）：
+
+```json
+{"type":"RUN_STARTED","threadId":"thr_SJZfuOi.b66cd6","runId":"run_9qNB0tAE.d03e04","timestamp":1775057580427}
+
+{"type":"THINKING_TEXT_MESSAGE_START","timestamp":1775057581413}
+
+{"type":"THINKING_TEXT_MESSAGE_CONTENT","delta":"**Considering UI options**\n\nI","timestamp":1775057583336}
+
+{"type":"THINKING_TEXT_MESSAGE_END","timestamp":1775057585651}
+
+{"type":"TEXT_MESSAGE_START","messageId":"msg_dwaILMPx.e45366","role":"assistant","timestamp":1775057587032}
+
+{"type":"TEXT_MESSAGE_CONTENT","messageId":"msg_dwaILMPx.e45366","delta":"I don't have a Table UI component","timestamp":1775057587110}
+
+{"type":"TEXT_MESSAGE_END","messageId":"msg_dwaILMPx.e45366","timestamp":1775057588481}
+
+{"type":"RUN_FINISHED","threadId":"thr_SJZfuOi.b66cd6","runId":"run_9qNB0tAE.d03e04","timestamp":1775057588717}
+```
+
+AG-UI 事件类型汇总：
+
+| 事件类型 | 说明 |
+|---------|------|
+| `RUN_STARTED` | 一次 AI run 开始 |
+| `RUN_FINISHED` | run 结束 |
+| `THINKING_TEXT_MESSAGE_START/CONTENT/END` | 模型 thinking/reasoning 流式输出 |
+| `TEXT_MESSAGE_START/CONTENT/END` | 普通文本消息流式输出 |
+| `CUSTOM` | 扩展事件（tambo 用于组件事件） |
+
+---
+
+### 第三层：tambo 组件事件（CUSTOM 扩展）
+
+tambo 通过 AG-UI 的 `type: "CUSTOM"` 字段扩展了组件生命周期事件，`name` 字段区分具体事件：
+
+#### 事件 1：`tambo.component.start`
+
+组件开始生成：
+
+```json
 {
-  "tool_calls": [{
-    "name": "showSalesChart",
-    "arguments": {
-      "data": [
-        { "region": "华东", "sales": 150000 },
-        { "region": "华南", "sales": 120000 },
-        { "region": "华北", "sales": 95000 }
-      ],
-      "groupBy": "region",
-      "chartType": "bar"
-    }
-  }]
+  "type": "CUSTOM",
+  "name": "tambo.component.start",
+  "value": {
+    "messageId": "msg_a2ssoCvN.0a2503",
+    "componentId": "message-Ak4l9f0qngFNKc9fHQKL5",
+    "componentName": "Graph"
+  },
+  "timestamp": 1775057585653
 }
-
-// 4. Backend 处理工具调用
-// - 验证参数（Zod schema）
-// - 发送渲染指令到 Client
-
-// 5. Client 渲染组件
-// <SalesChart data={...} groupBy="region" chartType="bar" />
 ```
 
-### 多轮对话流程
+#### 事件 2：`tambo.component.props_delta`（最关键）
 
-**场景：渐进式数据探索**
+Props 增量更新，使用 **RFC 6902 JSON Patch** 格式描述变化：
+
+```json
+{
+  "type": "CUSTOM",
+  "name": "tambo.component.props_delta",
+  "value": {
+    "componentId": "message-Ak4l9f0qngFNKc9fHQKL5",
+    "operations": [
+      {"op": "replace", "path": "/data", "value": {"type": "bar", "labels": ["John Brown", "Jim Green"]}}
+    ],
+    "streamingStatus": {
+      "_tambo_statusMessage": "done",
+      "_tambo_completionStatusMessage": "done",
+      "data": "streaming",
+      "title": "started"
+    }
+  },
+  "timestamp": 1775057585708
+}
+```
+
+`operations` 字段是标准的 JSON Patch 操作数组，op 可以是 `add` / `replace` / `remove`。
+
+`streamingStatus` 追踪每个 prop 的独立流式状态，值为 `"started" | "streaming" | "done"`，这就是 `useTamboStreamStatus` 中 `propStatus` 的数据来源。
+
+#### 真实的 props 构建过程（来自抓包数据）
+
+以下是一个 `Graph` 组件 props 从无到有的完整过程：
 
 ```
-第 1 轮：
-用户：分析 Q1 的销售数据
-AI：[渲染销售概览图表]
+step 1:  {"op":"add", "path":"/_tambo_statusMessage", "value":""}
+step 2:  {"op":"replace", "path":"/_tambo_statusMessage", "value":"creating a UI visualization from your table data"}
+step 3:  {"op":"add", "path":"/_tambo_completionStatusMessage", "value":"created a UI visualization"}
+step 4:  {"op":"add", "path":"/data", "value":{}}                              ← data 字段出现
+step 5:  {"op":"replace", "path":"/data", "value":{"type":""}}
+step 6:  {"op":"replace", "path":"/data", "value":{"type":"bar"}}
+step 7:  {"op":"replace", "path":"/data", "value":{"type":"bar","labels":[""]}}
+step 8:  {"op":"replace", "path":"/data", "value":{"type":"bar","labels":["John Brown"]}}
+...
+step N:  {"op":"replace", "path":"/data", "value":{"type":"bar","labels":["John Brown","Jim Green","Joe Black"],"datasets":[{"label":"Age","data":[32,42,32],"color":"#4F46E5"}]}}
+         → data 字段 done
+step N+1:{"op":"add", "path":"/title", "value":""}                             ← title 字段出现
+step N+2:{"op":"replace", "path":"/title", "value":"Ages (from your dataset)"}
+         → title 字段 done
+step N+3:{"op":"add", "path":"/showLegend", "value":false}                     ← 布尔值直接 done
+step N+4:{"op":"add", "path":"/variant", "value":"bordered"}
+step N+5:{"op":"add", "path":"/size", "value":"default"}
+step N+6:{"op":"add", "path":"/className", "value":null}
+```
 
-第 2 轮：
-用户：只看电子产品类别
-AI：[更新图表，过滤为电子产品]
+**关键规律**：
+- 字符串 props 是逐字符流式增长的（因为 LLM 在 token-by-token 生成 JSON 字符串值）
+- 对象/数组 props 整体 replace（内部也是逐步扩展）
+- 布尔值、null 等原始值一次性到达
+- `_tambo_*` 开头的是内部状态字段，会在最终 props 中被 strip 掉
 
-第 3 轮：
-用户：按月份分组
-AI：[更新图表，时间维度改为月份]
+#### 事件 3：`tambo.component.end`
 
-第 4 轮：
-用户：导出为 CSV
-AI：[调用导出工具，生成下载链接]
+组件生成完成，包含 final props 兜底：
+
+```json
+{
+  "type": "CUSTOM",
+  "name": "tambo.component.end",
+  "value": {
+    "componentId": "message-Ak4l9f0qngFNKc9fHQKL5",
+    "finalProps": {
+      "_tambo_statusMessage": "creating a UI visualization from your table data",
+      "_tambo_completionStatusMessage": "created a UI visualization",
+      "data": {
+        "type": "bar",
+        "labels": ["John Brown", "Jim Green", "Joe Black"],
+        "datasets": [{"label": "Age", "data": [32, 42, 32], "color": "#4F46E5"}]
+      },
+      "title": "Ages (from your dataset)",
+      "showLegend": false,
+      "variant": "bordered",
+      "size": "default",
+      "className": null
+    }
+  },
+  "timestamp": 1775057585830
+}
+```
+
+### 数据格式总结
+
+```
+SSE（传输层）
+  └── AG-UI 事件（协议层）
+        ├── 标准事件：RUN_STARTED / TEXT_MESSAGE_* / RUN_FINISHED
+        └── CUSTOM 扩展：
+              ├── tambo.component.start      → 组件初始化
+              ├── tambo.component.props_delta → RFC 6902 JSON Patch + streamingStatus
+              └── tambo.component.end         → finalProps 兜底
+```
+
+### 前端如何处理这些事件
+
+```
+SSE 事件到达
+  │
+  ▼
+streamReducer（eventaccumulator.ts）
+  │  将 JSON Patch operations 逐条 apply 到本地 props 对象
+  ▼
+React state 更新
+  │
+  ▼
+ComponentRenderer
+  │  解析 TamboComponentContent（含部分/完整 props）
+  │  查找组件注册表
+  │  带 streamingStatus 渲染组件
+  ▼
+用户组件渲染（可通过 useTamboStreamStatus 感知每个 prop 状态）
 ```
 
 ---
 
-## 实现细节
+## 两种组件模式
 
-### 组件注册机制
+### Generative Components（生成式组件）
 
-#### Zod Schema 转换流程
+**定义**：AI 按需创建的组件实例，出现在消息流中，渲染一次。
 
-```typescript
-// 1. 定义 Zod Schema
-const schema = z.object({
-  title: z.string().min(1).max(100).describe("组件标题"),
-  data: z.array(z.object({
-    label: z.string(),
-    value: z.number()
-  })).describe("数据点"),
-  options: z.object({
-    showLegend: z.boolean().default(true),
-    animate: z.boolean().default(false)
-  }).optional()
-})
-
-// 2. Tambo 转换为 LLM Function Definition
-const functionDefinition = {
-  name: 'chartComponent',
-  description: '显示数据可视化图表',
-  parameters: {
-    type: 'object',
-    properties: {
-      title: {
-        type: 'string',
-        description: '组件标题',
-        minLength: 1,
-        maxLength: 100
-      },
-      data: {
-        type: 'array',
-        description: '数据点',
-        items: {
-          type: 'object',
-          properties: {
-            label: { type: 'string' },
-            value: { type: 'number' }
-          },
-          required: ['label', 'value']
-        }
-      },
-      options: {
-        type: 'object',
-        properties: {
-          showLegend: { type: 'boolean', default: true },
-          animate: { type: 'boolean', default: false }
-        }
-      }
-    },
-    required: ['title', 'data']
-  }
-}
-
-// 3. 运行时验证
-function validateAndExecute(args) {
-  const result = schema.safeParse(args)
-  if (!result.success) {
-    throw new Error(`验证失败: ${result.error.message}`)
-  }
-  return renderComponent(result.data)
-}
-```
-
-#### 高级 Schema 特性
-
-**1. 条件验证**
-```typescript
-const schema = z.object({
-  type: z.enum(['bar', 'line', 'pie']),
-  data: z.array(z.object({
-    value: z.number()
-  })),
-  // 仅在 line 类型时需要 trend 字段
-  trend: z.string().optional().refine(
-    (val, ctx) => {
-      if (ctx.parent.type === 'line' && !val) {
-        ctx.addIssue({
-          code: z.ZodIssueCode.custom,
-          message: 'Line chart 需要 trend 参数'
-        })
-      }
-      return true
-    }
-  )
-})
-```
-
-**2. 自定义验证**
-```typescript
-const dateRangeSchema = z.object({
-  startDate: z.string(),
-  endDate: z.string()
-}).refine(
-  (data) => new Date(data.endDate) >= new Date(data.startDate),
-  { message: '结束日期必须大于开始日期' }
-)
-```
-
-**3. Schema 组合**
-```typescript
-const baseComponentSchema = z.object({
-  id: z.string(),
-  title: z.string()
-})
-
-const chartSchema = baseComponentSchema.extend({
-  type: z.enum(['bar', 'line', 'pie']),
-  data: z.array(z.any())
-})
-
-const tableSchema = baseComponentSchema.extend({
-  columns: z.array(z.string()),
-  rows: z.array(z.array(z.any()))
-})
-```
-
-### 流式传输实现
-
-#### 流式架构
+**注册方式**（声明式数组，传入 TamboProvider）：
 
 ```typescript
-// Server 端
-async function* streamComponentGeneration(prompt: string) {
-  // 1. 开始流式响应
-  yield { type: 'start', componentId: generateId() }
+import { z } from "zod";
+import type { TamboComponent } from "@tambo-ai/react";
 
-  // 2. LLM 流式输出
-  const llmStream = await llm.stream(prompt)
-
-  let buffer = ''
-  for await (const chunk of llmStream) {
-    buffer += chunk
-
-    // 3. 尝试解析部分工具调用
-    const partialCall = tryParseToolCall(buffer)
-    if (partialCall) {
-      yield { type: 'partial', data: partialCall }
-    }
-  }
-
-  // 4. 完成工具调用
-  const finalCall = parseToolCall(buffer)
-  yield { type: 'complete', data: finalCall }
-
-  // 5. 结束流
-  yield { type: 'end' }
-}
-
-// Client 端
-function useStreamingComponent() {
-  const [componentState, setComponentState] = useState({})
-
-  useEffect(() => {
-    const stream = tambo.stream(userMessage)
-
-    for await (const event of stream) {
-      switch (event.type) {
-        case 'start':
-          setComponentState({ loading: true })
-          break
-        case 'partial':
-          setComponentState(prev => ({
-            ...prev,
-            ...event.data,
-            loading: true
-          }))
-          break
-        case 'complete':
-          setComponentState(event.data)
-          break
-        case 'end':
-          setComponentState(prev => ({ ...prev, loading: false }))
-          break
-      }
-    }
-  }, [userMessage])
-
-  return componentState
-}
-```
-
-#### 增量渲染策略
-
-**策略 1：乐观更新**
-```typescript
-// 立即渲染预期结果，然后在后台验证
-function optimisticUpdate(componentId, newData) {
-  // 1. 立即更新 UI
-  updateComponent(componentId, newData)
-
-  // 2. 后台验证
-  validate(newData).then(result => {
-    if (!result.success) {
-      // 3. 回滚或显示错误
-      revertComponent(componentId)
-      showError(result.error)
-    }
-  })
-}
-```
-
-**策略 2：骨架屏**
-```typescript
-// 在数据加载时显示骨架
-function SkeletonChart() {
-  return (
-    <div className="animate-pulse">
-      <div className="h-4 bg-gray-200 rounded mb-4" />
-      <div className="h-64 bg-gray-200 rounded" />
-    </div>
-  )
-}
-
-// 流式渲染
-function StreamingChart({ data }) {
-  if (!data) return <SkeletonChart />
-  return <RealChart data={data} />
-}
-```
-
-**策略 3：渐进式加载**
-```typescript
-// 分批加载大数据集
-function ProgressiveTable({ rows }) {
-  const [visibleRows, setVisibleRows] = useState([])
-
-  useEffect(() => {
-    let index = 0
-    const interval = setInterval(() => {
-      setVisibleRows(prev => [
-        ...prev,
-        ...rows.slice(index, index + 10)
-      ])
-      index += 10
-      if (index >= rows.length) clearInterval(interval)
-    }, 100)
-
-    return () => clearInterval(interval)
-  }, [rows])
-
-  return <Table rows={visibleRows} />
-}
-```
-
-### MCP 集成细节
-
-#### MCP 架构集成
-
-```
-┌─────────────────────────────────────────────────────────────────┐
-│                        Tambo 应用                                │
-│  ┌──────────────┐  ┌──────────────┐  ┌──────────────┐         │
-│  │  Tambo       │  │  MCP         │  │  React       │         │
-│  │  SDK         │  │  Client      │  │  Components  │         │
-│  └──────┬───────┘  └──────┬───────┘  └──────────────┘         │
-└─────────┼──────────────────┼──────────────────────────────────┘
-          │                  │
-          │                  ▼
-          │          ┌──────────────┐
-          │          │  MCP         │
-          │          │  Server      │
-          │          │  (本地/远程)  │
-          │          └──────┬───────┘
-          └──────────────────┼
-                             ▼
-                    ┌──────────────┐
-                    │  外部工具/   │
-                    │  API/数据库  │
-                    └──────────────┘
-```
-
-#### MCP 工具映射
-
-```typescript
-// 1. 配置 MCP 服务器
-const mcpConfig = {
-  servers: {
-    filesystem: {
-      command: 'npx',
-      args: ['-y', '@modelcontextprotocol/server-filesystem', '/allowed/path']
-    },
-    github: {
-      command: 'npx',
-      args: ['-y', '@modelcontextprotocol/server-github']
-    }
-  }
-}
-
-// 2. Tambo 自动将 MCP 工具映射为组件
-// MCP 工具：read_file
-// → Tambo 组件：readFileComponent
-
-// 3. 使用 MCP 工具
-tambo.register({
-  name: 'fileViewer',
-  component: FileViewer,
-  schema: z.object({
-    path: z.string().describe("文件路径"),
-    content: z.string().describe("文件内容")
-  }),
-  // 自动连接到 MCP read_file 工具
-  mcpTool: 'read_file'
-})
-```
-
-#### MCP 服务器实现示例
-
-```typescript
-// 自定义 MCP 服务器
-import { Server } from '@modelcontextprotocol/sdk/server/index.js'
-import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js'
-
-const server = new Server({
-  name: 'my-mcp-server',
-  version: '1.0.0'
-}, {
-  capabilities: {
-    tools: {}
-  }
-})
-
-// 注册工具
-server.setRequestHandler('tools/list', async () => {
-  return {
-    tools: [
-      {
-        name: 'get_weather',
-        description: '获取天气信息',
-        inputSchema: {
-          type: 'object',
-          properties: {
-            city: { type: 'string' }
-          },
-          required: ['city']
-        }
-      }
-    ]
-  }
-})
-
-server.setRequestHandler('tools/call', async (request) => {
-  if (request.params.name === 'get_weather') {
-    const city = request.params.arguments.city
-    const weather = await fetchWeather(city)
-    return {
-      content: [{
-        type: 'text',
-        text: JSON.stringify(weather)
-      }]
-    }
-  }
-})
-
-// 启动服务器
-const transport = new StdioServerTransport()
-await server.connect(transport)
-```
-
-### Generative vs Interactable Components 对比
-
-| 特性 | Generative Components | Interactable Components |
-|------|----------------------|--------------------------|
-| **生命周期** | 一次性 | 持久化 |
-| **状态管理** | 无或简单 | 复杂，可持久化 |
-| **用户交互** | 只读 | 完全可交互 |
-| **AI 更新** | 仅创建时 | 可多次更新 |
-| **使用场景** | 展示结果、图表 | 表单、列表、仪表板 |
-| **复杂度** | 低 | 中-高 |
-| **性能开销** | 低 | 中 |
-
-#### Generative Component 示例
-
-```typescript
-// 一次性展示分析结果
-const AnalysisResult = ({ data }: { data: AnalysisData }) => (
-  <div className="p-4 bg-white rounded-lg shadow">
-    <h2 className="text-xl font-bold mb-4">分析结果</h2>
-    <div className="grid grid-cols-3 gap-4">
-      <MetricCard label="总收入" value={data.revenue} />
-      <MetricCard label="增长率" value={data.growth} />
-      <MetricCard label="客户数" value={data.customers} />
-    </div>
-    <Chart data={data.chartData} />
-  </div>
-)
-
-tambo.register({
-  name: 'analysisResult',
-  type: 'generative',
-  component: AnalysisResult,
-  schema: z.object({
-    revenue: z.number(),
-    growth: z.number(),
-    customers: z.number(),
-    chartData: z.array(z.any())
-  })
-})
-```
-
-#### Interactable Component 示例
-
-```typescript
-// 可交互的待办事项列表
-const TodoList = ({ items, onAdd, onToggle, onRemove }: TodoListProps) => (
-  <div className="p-4 bg-white rounded-lg shadow">
-    <h2 className="text-xl font-bold mb-4">待办事项</h2>
-    <div className="space-y-2">
-      {items.map(item => (
-        <div key={item.id} className="flex items-center gap-2">
-          <input
-            type="checkbox"
-            checked={item.completed}
-            onChange={() => onToggle(item.id)}
-          />
-          <span className={item.completed ? 'line-through' : ''}>
-            {item.text}
-          </span>
-          <button onClick={() => onRemove(item.id)}>删除</button>
-        </div>
-      ))}
-    </div>
-    <AddTodoItem onAdd={onAdd} />
-  </div>
-)
-
-tambo.register({
-  name: 'todoList',
-  type: 'interactable',
-  component: TodoList,
-  schema: z.object({
-    items: z.array(z.object({
-      id: z.string(),
-      text: z.string(),
-      completed: z.boolean()
-    }))
-  }),
-  actions: {
-    addItem: z.object({
-      text: z.string()
+const components: TamboComponent[] = [
+  {
+    name: "Graph",                              // AI 识别用的名字
+    description: "Displays data as charts using Recharts library",  // 关键：AI 用描述来决策
+    component: Graph,                           // 真实的 React 组件
+    propsSchema: z.object({                     // 字段名是 propsSchema，不是 schema
+      data: z.array(z.object({
+        name: z.string(),
+        value: z.number()
+      })),
+      type: z.enum(["line", "bar", "pie"]),
     }),
-    toggleItem: z.object({
-      id: z.string()
-    }),
-    removeItem: z.object({
-      id: z.string()
-    })
   },
-  // 处理用户交互
-  onAction: async (action, currentState) => {
-    switch (action.type) {
-      case 'addItem':
-        return {
-          ...currentState,
-          items: [...currentState.items, {
-            id: generateId(),
-            text: action.text,
-            completed: false
-          }]
-        }
-      case 'toggleItem':
-        return {
-          ...currentState,
-          items: currentState.items.map(item =>
-            item.id === action.id
-              ? { ...item, completed: !item.completed }
-              : item
-          )
-        }
-      // ... 其他操作
+];
+
+function App() {
+  return (
+    <TamboProvider
+      apiKey={process.env.NEXT_PUBLIC_TAMBO_API_KEY}
+      userKey={currentUserId}
+      components={components}
+    >
+      <YourApp />
+    </TamboProvider>
+  );
+}
+```
+
+**消息结构**：当 AI 选择一个组件后，该组件以 `TamboComponentContent` 的形式存在于消息的 `content` 数组中：
+
+```typescript
+interface TamboComponentContent {
+  type: "component";
+  id: string;           // 组件实例 ID（用作 React key）
+  name: string;         // 组件名称
+  props: Record<string, unknown>;   // 当前 props（流式更新中会变）
+  streamingState?: "started" | "streaming" | "done";
+  renderedComponent?: ReactElement | null;   // 预渲染的 React 元素
+}
+```
+
+**渲染方式**：
+
+```typescript
+const { thread } = useTamboThread();
+
+// 消息的 content 是一个 Content[] 数组，可能包含 text 和 component 块
+thread.messages.map(message =>
+  message.content.map((block, i) => {
+    if (block.type === "text") return <p key={i}>{block.text}</p>;
+    if (block.type === "component") {
+      return (
+        <ComponentRenderer
+          key={block.id}       // 用 block.id 保证流式更新时组件不重建
+          content={block}
+          threadId={thread.id}
+          messageId={message.id}
+        />
+      );
     }
-  }
-})
+  })
+);
+```
+
+**流式期间的组件行为**：
+
+```typescript
+// 组件内部可以感知自己各个 prop 的流式状态
+function Graph({ data, title, type }) {
+  const { streamStatus, propStatus } = useTamboStreamStatus();
+
+  return (
+    <div>
+      {/* title 完成前显示骨架 */}
+      {propStatus["title"]?.isSuccess
+        ? <h3>{title}</h3>
+        : <div className="h-4 bg-gray-200 animate-pulse" />}
+
+      {/* data 完成后才渲染图表 */}
+      {propStatus["data"]?.isSuccess && <ChartLibrary data={data} type={type} />}
+
+      {/* 整体流式期间显示加载指示 */}
+      {streamStatus.isStreaming && <LoadingDots />}
+    </div>
+  );
+}
+```
+
+---
+
+### Interactable Components（可交互组件）
+
+**定义**：开发者**预先放置在 UI 中**的组件，AI 可以观察其当前 props 并通过自然语言修改它们。这是与 Generative Component 的根本区别——不是 AI 按需创建的，而是开发者放置的。
+
+**注册方式**（HOC 包装）：
+
+```typescript
+import { withTamboInteractable } from "@tambo-ai/react";
+
+// 用 HOC 包装普通 React 组件
+const InteractableNote = withTamboInteractable(Note, {
+  componentName: "Note",
+  description: "A note supporting title, content, and color modifications",
+  propsSchema: z.object({
+    title: z.string(),
+    content: z.string(),
+    color: z.enum(["white", "yellow", "blue", "green"]).optional(),
+  }),
+});
+
+// 直接放在 JSX 里（不经过 AI 创建）
+function App() {
+  return (
+    <TamboProvider ...>
+      <Chat />
+      <InteractableNote
+        id="note-1"              // 必须提供 id，AI 通过 id 定位
+        title="My Note"
+        content="Start writing..."
+      />
+    </TamboProvider>
+  );
+}
+```
+
+**工作原理**：`withTamboInteractable` HOC 自动做两件事：
+1. **Automatic Context Sending**：将组件当前 props 注入 AI 上下文，AI 能"看到"组件现在的状态
+2. **Automatic Tool Registration**：自动注册 update tool，AI 可以调用它来修改组件 props
+
+开发者**不需要**手动定义 actions 或 onAction 回调，tambo 全部自动处理。
+
+**两种模式对比**：
+
+| 维度 | Generative Component | Interactable Component |
+|------|---------------------|----------------------|
+| **谁放置** | AI（按需创建） | 开发者（预先放置） |
+| **出现在哪** | 消息流中 | 固定在 UI 布局里 |
+| **注册方式** | TamboComponent[] 数组 | withTamboInteractable HOC |
+| **AI 能做什么** | 创建 + 传 props | 读取当前状态 + 修改 props |
+| **典型场景** | 图表、分析卡片、搜索结果 | 笔记、设置面板、购物车 |
+
+---
+
+## 完整请求流程
+
+### Phase 1：初始化
+
+```
+应用启动
+  → TamboProvider 初始化，建立 8 层 Provider 树
+  → 组件注册（TamboComponent[] → 内部 Registry Map）
+  → Zod schema → JSON Schema 转换（给 LLM function calling 用）
+  → 工具注册（TamboTool[]）
+  → Interactable 组件注册（withTamboInteractable 自动完成）
+```
+
+### Phase 2：用户发消息
+
+```
+用户输入 → useTamboThreadInput.submit()
+  → acquireRunLock()（防止同一 thread 并发 run）
+  → 乐观 UI 更新（streamReducer 先派发合成事件）
+  → HTTP POST → Tambo API /v1/threads/:id/runs
+```
+
+### Phase 3：后端处理
+
+```
+NestJS API 接收请求
+  → ThreadsService.advanceThreadStreaming()
+  → 构建 LLM prompt（对话历史 + 组件工具定义 + contextHelpers）
+  → AISdkClient（Vercel AI SDK）流式调用 LLM
+  → LLM 决策：
+      ├── 纯文本回复 → 直接 TEXT_MESSAGE_* 事件流
+      └── 调用组件工具 → ComponentStreamTracker 增量解析 JSON
+```
+
+### Phase 4：流式传输
+
+```
+后端按顺序 SSE 推送：
+  RUN_STARTED
+  [可选] THINKING_TEXT_MESSAGE_*（reasoning 模型）
+  CUSTOM tambo.component.start
+  CUSTOM tambo.component.props_delta × N   ← 每个 JSON Patch 操作一条
+  CUSTOM tambo.component.end
+  TEXT_MESSAGE_*（可选的文字说明）
+  RUN_FINISHED
+```
+
+### Phase 5：前端渲染
+
+```
+streamReducer 接收事件
+  → JSON Patch apply 到组件 props
+  → React state 更新 → 重渲染
+  → ComponentRenderer 按 streamingState 决定渲染策略
+  → 组件内 useTamboStreamStatus 可感知 propStatus
+  → component.end 到达后 streamingState = "done"
+```
+
+### Phase 6：Interactable 的更新路径
+
+```
+用户对话："更新这个笔记的内容"
+  → AI 观察到 InteractableNote 的当前 props（自动注入的上下文）
+  → AI 调用自动注册的 update_Note 工具
+  → 后端将 props 变更推送到前端
+  → withTamboInteractable HOC 更新组件 props
+  → React 重渲染（用户看到笔记内容变化）
+```
+
+---
+
+## SDK API 参考
+
+### TamboProvider Props
+
+| Prop | 类型 | 必须 | 说明 |
+|------|------|------|------|
+| `apiKey` | `string` | ✅ | Tambo API Key |
+| `userKey` | `string` | ✅\* | 用户唯一标识（服务端/可信环境） |
+| `userToken` | `string` | ✅\* | OAuth token（客户端/不可信环境） |
+| `components` | `TamboComponent[]` | | 注册的组件列表 |
+| `tools` | `TamboTool[]` | | 注册的工具列表 |
+| `mcpServers` | `McpServerInfo[]` | | MCP 服务器配置 |
+| `contextHelpers` | `ContextHelpers` | | 给 AI 传额外上下文的函数 |
+| `tamboUrl` | `string` | | 自托管时覆盖 API 地址 |
+| `initialMessages` | `InitialInputMessage[]` | | 新 thread 的初始消息种子 |
+
+\* `userKey` 和 `userToken` 二选一，必须提供其中一个。
+
+### TamboComponent 类型
+
+```typescript
+interface TamboComponent {
+  name: string;                    // 组件名（AI 识别用）
+  description: string;             // 组件描述（AI 决策用，写好很重要）
+  component: ComponentType<any>;   // React 组件
+  propsSchema?: SupportedSchema;   // Zod / Valibot / ArkType / JSON Schema
+  loadingComponent?: ComponentType; // 流式期间的 loading 组件
+  associatedTools?: TamboTool[];   // 绑定的工具（组件需要调用时）
+  annotations?: ToolAnnotations;   // 行为注解
+}
+```
+
+### TamboTool 类型
+
+```typescript
+interface TamboTool {
+  name: string;
+  description: string;
+  tool: (params: any) => Promise<any>;   // 实际执行函数（在浏览器中运行）
+  inputSchema: SupportedSchema;
+  outputSchema?: SupportedSchema;
+  annotations?: ToolAnnotations;
+}
+```
+
+工具和组件是两个独立的概念。工具是 AI 可以调用来获取数据或执行操作的函数（在浏览器端运行），不负责渲染 UI。
+
+### 核心 Hooks
+
+| Hook | 用途 |
+|------|------|
+| `useTambo()` | 主 hook，提供 thread 状态、streaming 状态、thread 管理、组件注册等 |
+| `useTamboThreadInput()` | 处理用户输入、提交、图片上传 |
+| `useTamboThread(threadId)` | React Query hook，获取单个 thread |
+| `useTamboThreadList()` | React Query hook，获取用户的 thread 列表 |
+| `useTamboComponentState(key, initial)` | 组件内的持久化状态（类似 useState，但同步到服务器） |
+| `useTamboStreamStatus()` | 获取组件整体 + 每个 prop 的流式状态 |
+| `useTamboSuggestions()` | AI 驱动的消息建议 |
+| `useTamboCurrentMessage()` | 在组件内访问触发它的消息 |
+| `useTamboCurrentComponent()` | 在组件内访问自身的元数据（含 Interactable） |
+
+### MCP 集成
+
+Tambo 使用 HTTP transport 连接 MCP 服务器（不是 stdio）：
+
+```typescript
+import { MCPTransport } from "@tambo-ai/react/mcp";
+
+<TamboProvider
+  mcpServers={[
+    {
+      name: "filesystem",
+      url: "http://localhost:8261/mcp",
+      transport: MCPTransport.HTTP,
+    }
+  ]}
+>
+```
+
+MCP 支持完整协议：tools、prompts、resources、elicitations、sampling。
+
+### contextHelpers 用法
+
+给 AI 传递额外上下文，让 AI 了解应用当前状态：
+
+```typescript
+<TamboProvider
+  contextHelpers={{
+    currentPage: () => ({ key: "page", value: window.location.pathname }),
+    selectedItems: () => ({
+      key: "selectedItems",
+      value: selectedItems.map(i => i.name).join(", ")
+    }),
+  }}
+>
 ```
 
 ---
 
 ## 与其他框架对比
 
-### 框架对比矩阵
+### Tambo 在 Generative UI 生态中的定位
 
-| 特性 | Tambo | CopilotKit | assistant-ui | Vercel AI SDK |
-|------|-------|------------|--------------|----------------|
-| **框架专注** | React | 框架无关 | UI 层 | 框架无关 |
-| **组件注册** | ✅ Zod Schemas | ✅ | ✅ | ❌ |
-| **流式 UI** | ✅ 原生支持 | ✅ | ✅ | ⚠️ 需自实现 |
-| **MCP 集成** | ✅ 原生 | ⚠️ 需适配器 | ❌ | ❌ |
-| **状态管理** | ✅ 内置 | ⚠️ 需外部库 | ⚠️ 需外部库 | ❌ |
-| **TypeScript** | ✅ 原生 | ✅ | ✅ | ✅ |
-| **云服务** | ✅ Tambo Cloud | ❌ | ❌ | ✅ Vercel AI |
-| **学习曲线** | 中 | 中-高 | 低 | 中 |
-| **社区规模** | 中 | 大 | 中 | 大 |
-| **成熟度** | 新兴 (1.0) | 成熟 | 成熟 | 成熟 |
+当前 Generative UI 领域主要有三层协议栈：
 
-### 与 Vercel AI SDK 对比
-
-#### Vercel AI SDK 特点
-
-**优势：**
-- 🚀 流式处理非常成熟
-- 🎯 与 Vercel 生态深度集成
-- 📦 轻量级，灵活
-- 🔧 广泛的 LLM 提供商支持
-
-**局限：**
-- ❌ 没有内置的组件系统
-- ❌ 需要自己实现 UI 状态管理
-- ❌ 没有 MCP 集成
-- ❌ 工具调用需要手动处理
-
-#### 对比分析
-
-**1. 组件系统**
-```typescript
-// Vercel AI SDK - 需要手动实现
-function useAIStream() {
-  const [components, setComponents] = useState([])
-
-  const stream = useChat({
-    messages,
-    onToolCall: async (toolCall) => {
-      // 手动解析和渲染组件
-      if (toolCall.name === 'showChart') {
-        setComponents(prev => [
-          ...prev,
-          <Chart data={toolCall.args.data} />
-        ])
-      }
-    }
-  })
-
-  return { stream, components }
-}
-
-// Tambo - 自动处理
-tambo.register({
-  name: 'showChart',
-  component: Chart,
-  schema: chartSchema
-})
-// 自动渲染，无需手动处理
+```
+┌──────────────────────────────────────────────┐
+│  UI 规范层（描述 AI 生成什么 UI）               │
+│  A2UI（Google）/ Open-JSON-UI（OpenAI）        │
+│  / json-render（Vercel）/ Tambo               │
+├──────────────────────────────────────────────┤
+│  运行时交互层（Agent ↔ 前端的通信协议）          │
+│  AG-UI（CopilotKit）                          │
+├──────────────────────────────────────────────┤
+│  Agent 协调层（Agent ↔ Agent）                 │
+│  A2A（Google）/ MCP（Anthropic）              │
+└──────────────────────────────────────────────┘
 ```
 
-**2. 流式处理**
-```typescript
-// Vercel AI SDK
-const { messages, input, handleSubmit, isLoading } = useChat({
-  api: '/api/chat',
-  streamProtocol: 'text' // 或 'data', 'values'
-})
+Tambo 的位置：**在 AG-UI 协议之上、深度绑定 React 生态的全栈 Generative UI 框架**。
 
-// Tambo
-const { stream } = tambo.stream(userMessage)
-// 自动处理文本和组件的混合流式输出
-```
+### 与主要竞品对比
 
-**3. 类型安全**
-```typescript
-// Vercel AI SDK - 需要手动验证
-async function handleToolCall(toolCall: ToolCall) {
-  const schema = z.object({
-    data: z.array(z.any())
-  })
-  const result = schema.safeParse(toolCall.args)
-  if (!result.success) {
-    throw new Error('Invalid arguments')
-  }
-  // 使用 result.data
-}
+| 维度 | Tambo | json-render（Vercel） | A2UI（Google） | CopilotKit |
+|------|-------|----------------------|----------------|------------|
+| **定位** | React 全栈框架 | JS 框架（声明式 JSON 规范） | 跨平台协议 | 运行时 + UI 工具包 |
+| **渲染方式** | Tool Call → 真实 React 组件 | AI → JSON spec → Renderer | AI → JSON → 客户端原生组件 | Tool Call → 预建组件 |
+| **流式** | ✅ RFC 6902 JSON Patch | ✅ JSONL RFC 6902 Patch | ⚠️ JSONL，渐进渲染滞后 | ✅ AG-UI 事件流 |
+| **框架绑定** | React 专用 | JS 多框架（React/Vue/Svelte） | 框架无关 | React 为主 |
+| **跨平台** | ❌ | ✅（含 React Native） | ✅（含 Flutter、Swift） | ❌ |
+| **自带后端** | ✅（NestJS + PostgreSQL） | ❌ | ❌ | ✅（Node.js） |
+| **MCP 支持** | ✅ 完整协议 | ✅（@json-render/mcp） | ❌ | ✅ |
+| **开发者体验** | 注册即用，API 简洁 | Catalog 定义清晰 | 协议层，需自建渲染器 | 功能全但配置复杂 |
 
-// Tambo - 自动验证
-tambo.register({
-  name: 'showChart',
-  component: Chart,
-  schema: chartSchema // 自动验证
-})
-```
+**核心差异总结**：
 
-### 与 CopilotKit 对比
-
-#### CopilotKit 特点
-
-**优势：**
-- 🌐 框架无关（React、Vue、Svelte 等）
-- 🤖 内置 Copilot 文本编辑器集成
-- 🔌 丰富的插件生态
-- 📊 内置分析和监控
-
-**局限：**
-- ⚠️ React 集成不如 Tambo 深度
-- ⚠️ 学习曲线较陡峭
-- ⚠️ 配置相对复杂
-- ⚠️ 文档分散
-
-#### 对比分析
-
-**1. 框架专注度**
-```typescript
-// CopilotKit - 框架无关
-<CopilotKit runtimeUrl="/api/copilotkit">
-  <CopilotSidebar>
-    <CopilotChat />
-  </CopilotSidebar>
-  <YourApp />
-</CopilotKit>
-
-// Tambo - React 专用
-function App() {
-  return (
-    <TamboProvider>
-      <ChatInterface />
-      <ComponentRenderer />
-    </TamboProvider>
-  )
-}
-```
-
-**2. 组件注册**
-```typescript
-// CopilotKit
-const useCopilotAction = (action) => {
-  return useCopilotReadable({
-    description: action.description,
-    parameters: action.parameters,
-    handler: action.handler
-  })
-}
-
-// Tambo
-tambo.register({
-  name: 'actionName',
-  component: Component,
-  schema: z.object({ /* ... */ })
-})
-```
-
-**3. 状态管理**
-```typescript
-// CopilotKit - 需要外部状态管理
-const [state, setState] = useState({})
-useCopilotReadable({
-  description: 'Current state',
-  value: state
-})
-
-// Tambo - 内置状态管理
-tambo.register({
-  name: 'interactiveComponent',
-  type: 'interactable',
-  component: Component,
-  // 自动管理状态
-})
-```
-
-### 与 assistant-ui 对比
-
-#### assistant-ui 特点
-
-**优势：**
-- 🎨 专注于 UI 层，非常灵活
-- 📦 轻量级
-- 🎯 与任何 AI SDK 配合
-- 🔧 高度可定制
-
-**局限：**
-- ❌ 没有内置的 AI 集成
-- ❌ 需要自己实现后端逻辑
-- ❌ 没有组件系统
-- ❌ 没有状态管理
-
-#### 对比分析
-
-| 维度 | Tambo | assistant-ui |
-|------|-------|--------------|
-| **定位** | 全栈框架 | UI 组件库 |
-| **AI 集成** | 内置 | 需自实现 |
-| **组件系统** | ✅ 内置 | ❌ |
-| **后端** | ✅ 提供 | ❌ 需自建 |
-| **灵活性** | 中 | 高 |
-| **上手难度** | 中 | 低 |
-
-### 选择建议
-
-**选择 Tambo 如果：**
-- ✅ 使用 React 作为前端框架
-- ✅ 需要深度集成的组件系统
-- ✅ 需要 MCP 支持
-- ✅ 希望快速构建原型
-- ✅ 需要内置的状态管理
-
-**选择 CopilotKit 如果：**
-- ✅ 需要支持多个前端框架
-- ✅ 需要文本编辑器集成
-- ✅ 需要丰富的插件生态
-- ✅ 有复杂的企业级需求
-
-**选择 Vercel AI SDK 如果：**
-- ✅ 需要最大的灵活性
-- ✅ 已经有自己的组件系统
-- ✅ 使用 Vercel 部署
-- ✅ 需要精细控制流式处理
-
-**选择 assistant-ui 如果：**
-- ✅ 只需要 UI 组件
-- ✅ 已经有完整的后端实现
-- ✅ 需要高度定制
-- ✅ 想要最轻量的方案
+- **Tambo vs json-render**：两者都用 Zod schema + JSON Patch 流式，但 Tambo 将 React 组件直接注册为 LLM tool，不经过中间的 JSON spec 层；json-render 有一层 spec → 渲染的映射，更适合跨框架场景
+- **Tambo vs A2UI**：A2UI 是跨平台协议（Flutter、Angular、Lit 等），Tambo 只做 React 但集成更深
+- **Tambo vs CopilotKit**：CopilotKit 的 AG-UI 是 Tambo 的底层传输协议，两者不是竞争关系，CopilotKit 可以承载 Tambo 风格的组件
 
 ---
 
-## 优势与局限性
+## 设计模式总结
 
-### Tambo 的优势
+### 1. Component-as-Tool 模式
 
-#### 1. React 深度集成
+Tambo 最核心的设计：React 组件 = LLM Tool。`propsSchema` 直接成为 LLM function calling 的参数定义，AI 通过调用 `show_<ComponentName>` 来触发渲染。
 
-**优势：**
-- 完全利用 React 生态系统
-- 类型安全的组件注册
-- 自然的 React 开发体验
-- 支持 Hooks、Context 等 React 特性
+这意味着 `description` 字段极其重要——AI 完全依赖描述来决定用哪个组件。
 
-**示例：**
-```typescript
-// 使用 React Hooks
-const DataChart = ({ data }: { data: ChartData }) => {
-  const [hoveredPoint, setHoveredPoint] = useState<Point | null>(null)
+### 2. RFC 6902 JSON Patch 流式更新
 
-  return (
-    <div>
-      <Chart
-        data={data}
-        onHover={setHoveredPoint}
-      />
-      {hoveredPoint && <Tooltip point={hoveredPoint} />}
-    </div>
-  )
-}
-```
+不发完整 props，只发 diff。前端 `streamReducer` 将 patch 累积 apply。这使得：
+- 大型 props 对象可以渐进渲染
+- 每个字段有独立的完成状态（`propStatus`）
+- 流式中途的中间状态也可以安全渲染
 
-#### 2. 原生流式支持
+### 3. Optimistic UI
 
-**优势：**
-- 无缝的流式 UI 更新
-- 增量渲染优化性能
-- 良好的用户体验
+用户提交消息后，前端 `streamReducer` 立即派发合成事件更新 UI，不等服务器响应。实际数据到来后再更新/修正。
 
-**实现：**
-```typescript
-// 流式生成大型表格
-const StreamingTable = tambo.register({
-  name: 'largeTable',
-  component: Table,
-  streaming: true,
-  schema: z.object({
-    rows: z.array(z.any())
-  })
-})
+### 4. 双向 Interactable
 
-// 自动分批渲染，避免阻塞 UI
-```
+`withTamboInteractable` HOC 实现了"AI 可读可写的 React 组件"——AI 能看到组件当前状态（context sending），也能通过自动注册的 tool 修改它（tool registration）。两者都是 HOC 自动完成的，开发者零配置。
 
-#### 3. MCP 集成
+### 5. Content Block 消息模型
 
-**优势：**
-- 标准化的工具协议
-- 丰富的 MCP 服务器生态
-- 易于扩展
-
-**使用场景：**
-- 文件系统操作
-- 数据库查询
-- API 调用
-- Git 操作
-
-#### 4. 类型安全
-
-**优势：**
-- 编译时类型检查
-- 运行时参数验证
-- 更好的开发体验
+消息的 `content` 是 typed block 数组（类似 Anthropic API 的 content blocks）：
 
 ```typescript
-// Zod schema 提供完整的类型推断
-const schema = z.object({
-  title: z.string(),
-  count: z.number()
-})
-
-type SchemaType = z.infer<typeof schema>
-// 自动推断为 { title: string; count: number }
+type Content = TextContent | TamboComponentContent | TamboToolUseContent | ToolResultContent | ResourceContent;
 ```
 
-#### 5. 云服务支持
-
-**优势：**
-- 快速开始，无需部署
-- 自动扩展
-- 内置监控和分析
-
-#### 6. 活跃的社区
-
-**优势：**
-- 快速的问题解决
-- 丰富的示例和模板
-- 持续的功能更新
-
-### Tambo 的局限性
-
-#### 1. React 专用
-
-**局限：**
-- ❌ 不支持 Vue、Svelte、Angular
-- ❌ 无法在非 React 环境使用
-
-**影响：**
-- 团队技术栈受限
-- 难以在现有非 React 项目中集成
-
-#### 2. 相对较新
-
-**局限：**
-- ⚠️ 生态不如成熟框架丰富
-- ⚠️ 长期维护不确定性
-- ⚠️ 最佳实践仍在探索
-
-**影响：**
-- 可能遇到未知问题
-- 文档可能不够完善
-- 社区资源相对较少
-
-#### 3. 学习曲线
-
-**局限：**
-- ⚠️ 需要理解 Zod schemas
-- ⚠️ 需要理解 MCP 概念
-- ⚠️ 需要理解流式处理
-
-**影响：**
-- 新手上手需要时间
-- 需要投入学习成本
-
-#### 4. 云服务依赖（可选）
-
-**局限：**
-- ⚠️ 使用云服务可能有网络延迟
-- ⚠️ 数据隐私考虑
-- ⚠️ 成本考虑（超过免费额度）
-
-**缓解：**
-- 可以选择自托管
-- 数据可以本地处理
-
-#### 5. 性能考虑
-
-**局限：**
-- ⚠️ 大量组件可能影响性能
-- ⚠️ 复杂的组件树可能需要优化
-
-**优化建议：**
-```typescript
-// 使用 React.memo 优化
-const MemoizedComponent = React.memo(Component)
-
-// 使用虚拟化处理大量数据
-import { useVirtualizer } from '@tanstack/react-virtual'
-
-// 懒加载组件
-const LazyComponent = React.lazy(() => import('./Component'))
-```
-
-#### 6. 调试复杂性
-
-**局限：**
-- ⚠️ AI 生成的代码难以调试
-- ⚠️ 流式更新难以追踪
-- ⚠️ 组件状态可能不直观
-
-**调试工具：**
-```typescript
-// 开发模式下的调试信息
-if (process.env.NODE_ENV === 'development') {
-  tambo.setDebugMode(true)
-}
-
-// 组件状态日志
-tambo.onStateChange((componentId, newState) => {
-  console.log(`Component ${componentId} updated:`, newState)
-})
-```
+这让文本和 UI 组件自然共存于同一条消息中，渲染时按 block 类型分发处理。
 
 ---
 
-## 可借鉴的设计模式
-
-### 1. Schema-Driven Development（模式驱动开发）
-
-**核心思想：**
-使用声明式 schema 定义组件接口，框架自动处理验证、文档生成和类型推断。
-
-**Tambo 实现：**
-```typescript
-// 定义一次，到处使用
-const userSchema = z.object({
-  id: z.string().uuid(),
-  name: z.string().min(1),
-  email: z.string().email(),
-  role: z.enum(['admin', 'user', 'guest'])
-})
-
-// 自动生成：
-// - TypeScript 类型
-// - 运行时验证
-// - LLM 工具定义
-// - API 文档
-tambo.register({
-  name: 'userCard',
-  component: UserCard,
-  schema: userSchema
-})
-```
-
-**可借鉴点：**
-- ✅ 统一的接口定义
-- ✅ 自动化验证和类型生成
-- ✅ 减少重复代码
-- ✅ 提高开发效率
-
-**应用场景：**
-- API 设计
-- 表单验证
-- 数据转换
-- 文档生成
-
-### 2. Component-as-Tool Pattern（组件即工具模式）
-
-**核心思想：**
-将 UI 组件抽象为 AI 可调用的工具，实现 AI 与 UI 的无缝集成。
-
-**Tambo 实现：**
-```typescript
-// 组件注册为工具
-tambo.register({
-  name: 'weatherWidget',
-  description: '显示天气信息',
-  component: WeatherWidget,
-  schema: z.object({
-    city: z.string(),
-    unit: z.enum(['celsius', 'fahrenheit'])
-  })
-})
-
-// AI 可以像调用工具一样"调用"组件
-// 用户：显示北京的天气
-// AI：[调用 weatherWidget({ city: '北京', unit: 'celsius' })]
-```
-
-**可借鉴点：**
-- ✅ 统一的抽象层
-- ✅ AI 和人类共享接口
-- ✅ 易于扩展
-- ✅ 自然的语言交互
-
-**应用场景：**
-- 生成式 UI
-- AI 驱动的界面
-- 动态表单生成
-- 智能仪表板
-
-### 3. Streaming UI Updates（流式 UI 更新）
-
-**核心思想：**
-将流式处理从文本扩展到 UI，实现实时的、渐进式的界面更新。
-
-**Tambo 实现：**
-```typescript
-// 流式生成图表
-tambo.register({
-  name: 'streamingChart',
-  component: Chart,
-  streaming: true,
-  schema: z.object({
-    data: z.array(z.any())
-  })
-})
-
-// 数据逐批到达，图表逐步更新
-// 第 1 批：渲染空图表
-// 第 2 批：添加前 10 个数据点
-// 第 3 批：添加下 10 个数据点
-// ...
-```
-
-**可借鉴点：**
-- ✅ 提升感知性能
-- ✅ 更好的用户体验
-- ✅ 减少等待时间
-- ✅ 适合大数据场景
-
-**应用场景：**
-- 大数据可视化
-- 实时监控
-- 进度显示
-- 增量搜索
-
-### 4. Hybrid State Management（混合状态管理）
-
-**核心思想：**
-结合本地状态和 AI 控制状态，实现灵活的状态管理。
-
-**Tambo 实现：**
-```typescript
-// 组件可以有本地状态和 AI 状态
-const HybridComponent = () => {
-  // 本地状态（用户控制）
-  const [localState, setLocalState] = useState({})
-
-  // AI 状态（AI 控制）
-  const [aiState, setAiState] = useTamboState()
-
-  return (
-    <div>
-      <LocalControls state={localState} onChange={setLocalState} />
-      <AIControlled state={aiState} />
-    </div>
-  )
-}
-```
-
-**可借鉴点：**
-- ✅ 灵活的状态控制
-- ✅ 用户和 AI 协作
-- ✅ 清晰的职责分离
-- ✅ 易于测试
-
-**应用场景：**
-- 协作编辑
-- AI 辅助表单
-- 智能配置
-- 交互式分析
-
-### 5. Protocol-Based Integration（基于协议的集成）
-
-**核心思想：**
-使用标准化协议（如 MCP）实现工具和服务的可插拔集成。
-
-**Tambo 实现：**
-```typescript
-// MCP 服务器配置
-const mcpConfig = {
-  servers: {
-    filesystem: {
-      command: 'npx',
-      args: ['-y', '@modelcontextprotocol/server-filesystem']
-    },
-    github: {
-      command: 'npx',
-      args: ['-y', '@modelcontextprotocol/server-github']
-    }
-  }
-}
-
-// 自动发现和集成工具
-tambo.connectMCP(mcpConfig)
-```
-
-**可借鉴点：**
-- ✅ 标准化接口
-- ✅ 易于扩展
-- ✅ 生态共享
-- ✅ 减少集成成本
-
-**应用场景：**
-- 插件系统
-- 第三方集成
-- 微服务架构
-- 多租户系统
-
-### 6. Type-Safe Runtime Validation（类型安全的运行时验证）
-
-**核心思想：**
-结合编译时类型检查和运行时验证，确保类型安全。
-
-**Tambo 实现：**
-```typescript
-// Zod schema 提供双重保障
-const schema = z.object({
-  id: z.string().uuid(),
-  name: z.string().min(1).max(100),
-  email: z.string().email()
-})
-
-// 编译时：TypeScript 类型推断
-type SchemaType = z.infer<typeof schema>
-
-// 运行时：参数验证
-function processInput(input: unknown) {
-  const result = schema.safeParse(input)
-  if (!result.success) {
-    throw new Error(`验证失败: ${result.error.message}`)
-  }
-  // result.data 的类型是 SchemaType
-  return result.data
-}
-```
-
-**可借鉴点：**
-- ✅ 类型安全
-- ✅ 早期错误发现
-- ✅ 更好的 IDE 支持
-- ✅ 自文档化
-
-**应用场景：**
-- API 输入验证
-- 配置文件解析
-- 数据转换
-- 表单处理
-
-### 7. Optimistic UI Updates（乐观 UI 更新）
-
-**核心思想：**
-立即更新 UI，然后在后台验证和同步，提升响应速度。
-
-**Tambo 实现：**
-```typescript
-// 乐观更新策略
-function OptimisticComponent() {
-  const [state, setState] = useState({})
-
-  const handleUpdate = async (newState) => {
-    // 1. 立即更新 UI
-    setState(newState)
-
-    try {
-      // 2. 后台验证和同步
-      await tambo.validateAndSync(newState)
-    } catch (error) {
-      // 3. 失败时回滚
-      setState(previousState)
-      showError(error)
-    }
-  }
-
-  return <Component state={state} onUpdate={handleUpdate} />
-}
-```
-
-**可借鉴点：**
-- ✅ 更快的响应
-- ✅ 更好的用户体验
-- ✅ 减少感知延迟
-- ✅ 优雅的错误处理
-
-**应用场景：**
-- 实时协作
-- 表单提交
-- 数据编辑
-- 交互式操作
-
----
-
-## 最佳实践建议
-
-### 1. 组件设计
-
-#### 原则：单一职责
-
-```typescript
-// ❌ 不好：组件做太多事情
-const ComplexComponent = ({ data }) => (
-  <div>
-    <Chart data={data.chart} />
-    <Table data={data.table} />
-    <Form data={data.form} />
-    <Chat data={data.chat} />
-  </div>
-)
-
-// ✅ 好：每个组件专注一件事
-const ChartComponent = tambo.register({
-  name: 'chart',
-  component: Chart,
-  schema: chartSchema
-})
-
-const TableComponent = tambo.register({
-  name: 'table',
-  component: Table,
-  schema: tableSchema
-})
-```
-
-#### 原则：可组合性
-
-```typescript
-// 小组件组合成大组件
-const Dashboard = ({ metrics, charts, tables }) => (
-  <div className="dashboard">
-    <MetricsSection metrics={metrics} />
-    <ChartsSection charts={charts} />
-    <TablesSection tables={tables} />
-  </div>
-)
-```
-
-#### 原则：清晰的 Schema
-
-```typescript
-// ✅ 好：详细的描述和验证
-const userSchema = z.object({
-  id: z.string().uuid().describe("用户唯一标识"),
-  name: z.string()
-    .min(1, "姓名不能为空")
-    .max(100, "姓名不能超过100字符")
-    .describe("用户姓名"),
-  email: z.string()
-    .email("邮箱格式不正确")
-    .describe("用户邮箱"),
-  role: z.enum(['admin', 'user', 'guest'])
-    .describe("用户角色")
-})
-```
-
-### 2. 状态管理
-
-#### 原则：状态最小化
-
-```typescript
-// ❌ 不好：冗余状态
-const [data, setData] = useState([])
-const [filteredData, setFilteredData] = useState([])
-const [sortedData, setSortedData] = useState([])
-
-// ✅ 好：派生状态
-const [data, setData] = useState([])
-const [filter, setFilter] = useState('')
-const [sort, setSort] = useState('asc')
-
-// 派生状态
-const filteredData = data.filter(item => item.includes(filter))
-const sortedData = [...filteredData].sort((a, b) =>
-  sort === 'asc' ? a - b : b - a
-)
-```
-
-#### 原则：状态提升
-
-```typescript
-// ✅ 好：状态在适当层级管理
-const ParentComponent = () => {
-  const [sharedState, setSharedState] = useState({})
-
-
+*本文档基于官方源码、官方文档（docs.tambo.co）以及真实 SSE 抓包数据整理，所有代码示例均来自官方或验证过的实际 API。*
