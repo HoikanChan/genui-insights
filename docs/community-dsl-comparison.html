@@ -1,0 +1,1034 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>GenUI 社区方案对比展示</title>
+    <style>
+      :root {
+        --bg: #f6f3ee;
+        --bg-strong: #fffdf9;
+        --panel: rgba(255, 252, 247, 0.86);
+        --panel-strong: #fffdf8;
+        --line: rgba(103, 84, 63, 0.14);
+        --text: #1f1d1a;
+        --muted: #665f57;
+        --green-bg: #dff7e8;
+        --green-text: #2d7a4b;
+        --rose-bg: #fde3df;
+        --rose-text: #b23f3a;
+        --amber-bg: #fff0d6;
+        --amber-text: #aa6b08;
+        --sky-bg: #e4f1ff;
+        --sky-text: #2660a8;
+        --shadow: 0 24px 80px rgba(64, 48, 33, 0.12);
+        --mono: "SFMono-Regular", "IBM Plex Mono", "Menlo", "Consolas", monospace;
+        --sans: "Avenir Next", "Segoe UI Variable", "PingFang SC", "Hiragino Sans GB",
+          "Noto Sans SC", system-ui, sans-serif;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      html,
+      body {
+        margin: 0;
+        min-height: 100%;
+        background:
+          radial-gradient(circle at top left, rgba(247, 197, 133, 0.28), transparent 28%),
+          radial-gradient(circle at top right, rgba(167, 217, 202, 0.26), transparent 24%),
+          linear-gradient(180deg, #fcfaf5 0%, #f3eee6 100%);
+        color: var(--text);
+        font-family: var(--sans);
+      }
+
+      body::before {
+        content: "";
+        position: fixed;
+        inset: 0;
+        pointer-events: none;
+        background-image:
+          linear-gradient(rgba(103, 84, 63, 0.04) 1px, transparent 1px),
+          linear-gradient(90deg, rgba(103, 84, 63, 0.04) 1px, transparent 1px);
+        background-size: 28px 28px;
+        mask-image: linear-gradient(180deg, rgba(0, 0, 0, 0.35), transparent 72%);
+      }
+
+      main {
+        width: min(1440px, calc(100vw - 32px));
+        margin: 32px auto 64px;
+      }
+
+      .hero,
+      .section,
+      .panel,
+      .card,
+      .sample-card,
+      .runtime-card,
+      .matrix,
+      .callout {
+        backdrop-filter: blur(14px);
+        background: var(--panel);
+        border: 1px solid var(--line);
+        box-shadow: var(--shadow);
+      }
+
+      .hero {
+        position: relative;
+        overflow: hidden;
+        padding: 28px;
+        border-radius: 32px;
+      }
+
+      .hero::after {
+        content: "";
+        position: absolute;
+        width: 340px;
+        height: 340px;
+        right: -90px;
+        top: -140px;
+        border-radius: 999px;
+        background: radial-gradient(circle, rgba(69, 152, 128, 0.18), transparent 70%);
+      }
+
+      .eyebrow {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        padding: 8px 14px;
+        border-radius: 999px;
+        background: rgba(255, 248, 238, 0.86);
+        border: 1px solid rgba(103, 84, 63, 0.12);
+        color: var(--muted);
+        font-size: 13px;
+        letter-spacing: 0.04em;
+        text-transform: uppercase;
+      }
+
+      h1,
+      h2,
+      h3 {
+        margin: 0;
+        letter-spacing: -0.03em;
+      }
+
+      h1 {
+        margin-top: 18px;
+        font-size: clamp(34px, 5vw, 66px);
+        line-height: 0.96;
+        max-width: 960px;
+      }
+
+      .hero-grid {
+        display: grid;
+        grid-template-columns: minmax(0, 1.3fr) minmax(320px, 0.7fr);
+        gap: 22px;
+        margin-top: 24px;
+      }
+
+      .summary,
+      .controls,
+      .section,
+      .sample-card,
+      .runtime-card,
+      .matrix,
+      .callout {
+        border-radius: 24px;
+      }
+
+      .summary,
+      .controls {
+        padding: 22px;
+      }
+
+      .summary p,
+      .controls p,
+      .section p,
+      .runtime-card p,
+      .callout p {
+        margin: 0;
+        color: var(--muted);
+        line-height: 1.65;
+      }
+
+      .pill-row,
+      .metrics,
+      .facts,
+      .card-tags {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px;
+      }
+
+      .pill,
+      .metric-pill,
+      .tag,
+      .source-link {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        padding: 10px 14px;
+        border-radius: 999px;
+        font-size: 14px;
+        font-weight: 700;
+      }
+
+      .pill,
+      .source-link {
+        background: rgba(255, 248, 238, 0.92);
+        border: 1px solid rgba(103, 84, 63, 0.11);
+        color: var(--text);
+      }
+
+      .metric-pill.good {
+        background: var(--green-bg);
+        color: var(--green-text);
+      }
+
+      .metric-pill.bad {
+        background: var(--rose-bg);
+        color: var(--rose-text);
+      }
+
+      .metric-pill.warn {
+        background: var(--amber-bg);
+        color: var(--amber-text);
+      }
+
+      .metric-pill.info {
+        background: var(--sky-bg);
+        color: var(--sky-text);
+      }
+
+      .controls-grid,
+      .section-grid,
+      .samples-grid,
+      .runtime-grid,
+      .matrix-grid {
+        display: grid;
+        gap: 18px;
+      }
+
+      .controls-grid {
+        margin-top: 18px;
+      }
+
+      .control {
+        display: grid;
+        gap: 8px;
+      }
+
+      label,
+      .tiny {
+        font-size: 13px;
+        font-weight: 700;
+        color: var(--muted);
+      }
+
+      input[type="range"] {
+        width: 100%;
+        accent-color: #245d52;
+      }
+
+      input[type="number"] {
+        width: 140px;
+        padding: 12px 14px;
+        border-radius: 14px;
+        border: 1px solid rgba(103, 84, 63, 0.2);
+        background: rgba(255, 255, 255, 0.9);
+        color: var(--text);
+        font: inherit;
+      }
+
+      .section {
+        margin-top: 22px;
+        padding: 24px;
+      }
+
+      .section-head {
+        display: flex;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: 18px;
+        margin-bottom: 20px;
+      }
+
+      .section-head h2 {
+        font-size: clamp(24px, 3vw, 36px);
+      }
+
+      .section-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+
+      .callout {
+        padding: 18px 20px;
+        background: rgba(255, 250, 244, 0.92);
+      }
+
+      .callout strong {
+        display: block;
+        margin-bottom: 8px;
+        font-size: 15px;
+      }
+
+      ul {
+        margin: 12px 0 0;
+        padding-left: 18px;
+        color: var(--muted);
+        line-height: 1.7;
+      }
+
+      .samples-grid {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+      }
+
+      .sample-card,
+      .runtime-card {
+        overflow: hidden;
+      }
+
+      .sample-card {
+        display: grid;
+        grid-template-rows: auto auto 1fr;
+      }
+
+      .card-head,
+      .runtime-head {
+        padding: 20px 20px 14px;
+      }
+
+      .sample-title,
+      .runtime-title {
+        display: flex;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: 12px;
+      }
+
+      .sample-title h3,
+      .runtime-title h3 {
+        font-size: 22px;
+      }
+
+      .sample-subtitle,
+      .runtime-subtitle {
+        margin-top: 8px;
+        font-size: 14px;
+        color: var(--muted);
+        line-height: 1.6;
+      }
+
+      .metrics {
+        padding: 0 20px 18px;
+      }
+
+      pre {
+        margin: 0;
+        padding: 18px 20px 20px;
+        overflow: auto;
+        border-top: 1px solid rgba(103, 84, 63, 0.1);
+        background:
+          linear-gradient(180deg, rgba(255, 252, 248, 0.96), rgba(245, 241, 235, 0.92));
+        color: #2a241d;
+        font-family: var(--mono);
+        font-size: 13px;
+        line-height: 1.6;
+      }
+
+      code {
+        font-family: var(--mono);
+      }
+
+      .runtime-grid {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+      }
+
+      .runtime-card {
+        padding: 20px;
+        background: rgba(255, 250, 244, 0.9);
+      }
+
+      .runtime-card .facts {
+        margin-top: 14px;
+      }
+
+      .tag {
+        background: rgba(255, 255, 255, 0.72);
+        border: 1px solid rgba(103, 84, 63, 0.1);
+        color: var(--text);
+      }
+
+      .matrix {
+        padding: 20px;
+        background: rgba(255, 253, 249, 0.9);
+      }
+
+      .matrix-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        margin-top: 16px;
+      }
+
+      .matrix-card {
+        padding: 18px;
+        border-radius: 20px;
+        border: 1px solid rgba(103, 84, 63, 0.1);
+        background: rgba(255, 255, 255, 0.68);
+      }
+
+      .matrix-card h3 {
+        font-size: 19px;
+        margin-bottom: 10px;
+      }
+
+      .matrix-card ul {
+        margin-top: 0;
+      }
+
+      .source-row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px;
+        margin-top: 18px;
+      }
+
+      a {
+        color: inherit;
+        text-decoration: none;
+      }
+
+      .recommendation {
+        margin-top: 20px;
+        display: grid;
+        gap: 16px;
+      }
+
+      .recommendation .callout {
+        background: rgba(232, 248, 241, 0.82);
+      }
+
+      @media (max-width: 1180px) {
+        .hero-grid,
+        .samples-grid,
+        .runtime-grid,
+        .section-grid,
+        .matrix-grid {
+          grid-template-columns: 1fr;
+        }
+      }
+
+      @media (max-width: 720px) {
+        main {
+          width: min(100vw - 18px, 100%);
+          margin-top: 10px;
+        }
+
+        .hero,
+        .summary,
+        .controls,
+        .section,
+        .sample-card,
+        .runtime-card,
+        .matrix,
+        .callout {
+          border-radius: 20px;
+        }
+
+        .hero,
+        .section {
+          padding: 18px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <section class="hero">
+        <div class="eyebrow">GenUI 社区方案展示页</div>
+        <h1>GenUI DSL 与社区方案对比，只比较有文档依据的语法层</h1>
+        <div class="hero-grid">
+          <div class="summary">
+            <div class="pill-row">
+              <span class="pill">JSON DSL: 当前基线</span>
+              <span class="pill">OpenUI Lang: 社区真实 DSL</span>
+              <span class="pill">GenUI v2 DSL: 我们的目标形态</span>
+            </div>
+            <p style="margin-top: 16px">
+              这个页面把“DSL 语法层”和“协议/运行时层”强制拆开，避免把 A2UI、json-render、Tambo
+              误写成同一种 DSL。上半部分只展示可直接落到 LLM 输出里的语法；下半部分再讲各家的协议和运行时能力。
+            </p>
+            <div class="source-row">
+              <span class="source-link">依据: docs/rfc/0001-genui-dsl-and-streaming-protocol.md</span>
+              <span class="source-link">依据: research/openui-analysis.md</span>
+              <span class="source-link">依据: research/a2ui-analysis.md</span>
+              <span class="source-link">依据: research/json-render-analysis.md</span>
+              <span class="source-link">依据: research/tambo-deep-research.md</span>
+            </div>
+          </div>
+
+          <div class="controls">
+            <div class="pill-row">
+              <span class="metric-pill info">长度估算口径</span>
+              <span class="metric-pill warn">1 token ≈ 4.2 个字符</span>
+            </div>
+            <p style="margin-top: 16px">
+              这里不跑 tokenizer，统一按字符串长度估算 token。重点看相对差异，不拿这个数字充当模型计费的精确值。
+            </p>
+            <div class="controls-grid">
+              <div class="control">
+                <label for="tps-range">流式速度 TPS</label>
+                <input id="tps-range" type="range" min="10" max="140" step="1" value="60" />
+              </div>
+              <div class="control">
+                <label for="tps-input">当前 TPS</label>
+                <input id="tps-input" type="number" min="10" max="140" step="1" value="60" />
+              </div>
+            </div>
+            <div class="recommendation">
+              <div class="callout">
+                <strong>推荐解读</strong>
+                <p>
+                  如果目标是让 LLM 直接生成 UI 骨架，比较对象应该是 JSON DSL、OpenUI Lang、GenUI
+                  v2 DSL。A2UI、json-render、Tambo 更适合作为协议/运行时借鉴，不应被写成同层语法竞品。
+                </p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="section">
+        <div class="section-head">
+          <div>
+            <h2>语法层对比</h2>
+            <p>
+              同一个“联系表单”场景，对比三种真实语法形态。token 与耗时都由页面按样例字符串长度实时估算，TPS
+              可调。
+            </p>
+          </div>
+          <div class="pill-row">
+            <span class="metric-pill bad">JSON DSL: 结构冗余最高</span>
+            <span class="metric-pill good">OpenUI Lang: 最紧凑</span>
+            <span class="metric-pill info">GenUI v2 DSL: 命名参数 + @patch</span>
+          </div>
+        </div>
+
+        <div class="samples-grid" id="dsl-samples"></div>
+      </section>
+
+      <section class="section">
+        <div class="section-head">
+          <div>
+            <h2>边界说明</h2>
+            <p>这一段只解决“不要幻觉”这个问题: 哪些是 DSL，哪些不是。</p>
+          </div>
+        </div>
+        <div class="section-grid">
+          <div class="callout">
+            <strong>可以被当作 DSL 比较的</strong>
+            <p>
+              <code>JSON DSL</code> 是我们当前基线，<code>OpenUI Lang</code> 是社区真实存在的专用语言，
+              <code>GenUI v2 DSL</code> 是 RFC 0001 里定义的行导向命名参数语法。
+            </p>
+            <ul>
+              <li>JSON DSL: 结构靠对象树表达，重复 key 多。</li>
+              <li>OpenUI Lang: `identifier = Expression`，位置参数，支持前向引用。</li>
+              <li>GenUI v2 DSL: `identifier = Component(namedArg=value)`，支持 `@patch`。</li>
+            </ul>
+          </div>
+          <div class="callout">
+            <strong>不应该被写成 DSL 竞品的</strong>
+            <p>
+              <code>A2UI</code> 是协议，<code>json-render</code> 是 JSON spec + SpecStream
+              运行时，<code>Tambo</code> 是 Component-as-Tool 的 React 全栈框架。它们都重要，但不是同层语言。
+            </p>
+            <ul>
+              <li>A2UI: createSurface / updateComponents / updateDataModel / deleteSurface。</li>
+              <li>json-render: JSON Spec + JSONL RFC 6902 patch。</li>
+              <li>Tambo: tool call 触发真实 React 组件，props 用 JSON Patch 增量流式。</li>
+            </ul>
+          </div>
+        </div>
+      </section>
+
+      <section class="section">
+        <div class="section-head">
+          <div>
+            <h2>协议与运行时层</h2>
+            <p>
+              这里不拼“谁 token 更省”，而是看它们在结构/数据分离、增量更新、框架绑定和接入形态上的真实位置。
+            </p>
+          </div>
+        </div>
+        <div class="runtime-grid">
+          <article class="runtime-card">
+            <div class="runtime-head">
+              <div class="runtime-title">
+                <h3>A2UI</h3>
+                <span class="metric-pill info">协议层</span>
+              </div>
+              <p class="runtime-subtitle">
+                Google 的 Agent-to-UI 协议，核心是消息类型和结构/数据分离，不是新的 LLM DSL。
+              </p>
+            </div>
+            <div class="facts">
+              <span class="tag">createSurface</span>
+              <span class="tag">updateComponents</span>
+              <span class="tag">updateDataModel</span>
+              <span class="tag">JSON Pointer 绑定</span>
+            </div>
+            <p style="margin-top: 16px">
+              借鉴点是消息边界清晰、组件结构与 DataModel 分离、传输层解耦。劣势是它不替你解决“LLM 到底输出哪种语言”。
+            </p>
+          </article>
+
+          <article class="runtime-card">
+            <div class="runtime-head">
+              <div class="runtime-title">
+                <h3>json-render</h3>
+                <span class="metric-pill warn">JSON 规范层</span>
+              </div>
+              <p class="runtime-subtitle">
+                Vercel 的 Schema/Catalog/Spec 体系，AI 最终输出 JSON spec，再通过 SpecStream 以 JSON Patch
+                增量流式下发。
+              </p>
+            </div>
+            <div class="facts">
+              <span class="tag">Schema-first</span>
+              <span class="tag">Catalog</span>
+              <span class="tag">SpecStream</span>
+              <span class="tag">RFC 6902 JSON Patch</span>
+            </div>
+            <p style="margin-top: 16px">
+              借鉴点是 schema-first、类型安全和 patch 流式。局限是仍然保留 JSON spec 层，LLM 输出本体不够紧凑。
+            </p>
+          </article>
+
+          <article class="runtime-card">
+            <div class="runtime-head">
+              <div class="runtime-title">
+                <h3>Tambo</h3>
+                <span class="metric-pill good">框架层</span>
+              </div>
+              <p class="runtime-subtitle">
+                React 组件直接注册成 LLM tool，后端通过 AG-UI + tambo.component.* 自定义事件把 props
+                增量推给前端。
+              </p>
+            </div>
+            <div class="facts">
+              <span class="tag">Component-as-Tool</span>
+              <span class="tag">AG-UI</span>
+              <span class="tag">props_delta</span>
+              <span class="tag">React 深绑定</span>
+            </div>
+            <p style="margin-top: 16px">
+              借鉴点是组件级增量状态管理和开发者体验。局限是它更像 React 框架，不是我们要给 LLM 的统一骨架 DSL。
+            </p>
+          </article>
+        </div>
+      </section>
+
+      <section class="section">
+        <div class="section-head">
+          <div>
+            <h2>方案结论</h2>
+            <p>
+              最终建议不是“只抄一个社区项目”，而是按层吸收: 语言形态上对标 OpenUI，协议/运行时上借鉴
+              A2UI、json-render、Tambo。
+            </p>
+          </div>
+        </div>
+        <div class="matrix-grid">
+          <div class="matrix-card">
+            <h3>我们应该坚持的</h3>
+            <ul>
+              <li>LLM 输出单独用 DSL 表达，不回到完整 JSON tree。</li>
+              <li>DataModel 与 UI 骨架分离，实际数据不混入 LLM 输出。</li>
+              <li>增量更新走显式子树边界，继续推进 RFC 0001 的 `@patch`。</li>
+              <li>组件参数保留命名参数，优先生成稳定性而不是极限压缩。</li>
+            </ul>
+          </div>
+          <div class="matrix-card">
+            <h3>我们应该借鉴的</h3>
+            <ul>
+              <li>A2UI: 结构流和数据流分开设计，消息语义清楚。</li>
+              <li>json-render: schema-first 与 JSON Patch 增量流。</li>
+              <li>Tambo: 组件状态流式完成态管理和交互闭环。</li>
+              <li>OpenUI: 行导向语法、可读性和 token 紧凑性。</li>
+            </ul>
+          </div>
+        </div>
+
+        <div class="recommendation">
+          <div class="callout">
+            <strong>一句话推荐</strong>
+            <p>
+              对外叙述时，把 GenUI v2 定义为“OpenUI 式的 DSL 方向 + A2UI/json-render/Tambo
+              式的协议与运行时借鉴”，而不是说我们在和 A2UI/Tambo 争一门 DSL。
+            </p>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <script>
+      const CHARS_PER_TOKEN = 4.2;
+      const DEFAULT_TPS = 60;
+
+      const dslSamples = [
+        {
+          id: "json-dsl",
+          title: "JSON DSL",
+          subtitle: "当前基线，按 RFC 0001 对 v1 的总结: component / props / children 重复出现。",
+          badgeTone: "bad",
+          snippet: `{
+  "component": "Stack",
+  "props": {
+    "direction": "column",
+    "gap": "l",
+    "children": [
+      {
+        "component": "TextContent",
+        "props": {
+          "text": "Contact Us",
+          "variant": "large-heavy"
+        }
+      },
+      {
+        "component": "Form",
+        "props": {
+          "id": "contact",
+          "children": [
+            {
+              "component": "FormControl",
+              "props": {
+                "label": "Name",
+                "children": [
+                  {
+                    "component": "Input",
+                    "props": {
+                      "name": "name",
+                      "placeholder": "Your name"
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "component": "FormControl",
+              "props": {
+                "label": "Email",
+                "children": [
+                  {
+                    "component": "Input",
+                    "props": {
+                      "name": "email",
+                      "placeholder": "you@company.com"
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "component": "FormControl",
+              "props": {
+                "label": "Phone",
+                "children": [
+                  {
+                    "component": "Input",
+                    "props": {
+                      "name": "phone",
+                      "placeholder": "+1 (555) 123-4567"
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "component": "FormControl",
+              "props": {
+                "label": "Subject",
+                "children": [
+                  {
+                    "component": "Select",
+                    "props": {
+                      "name": "subject",
+                      "placeholder": "Choose a topic",
+                      "options": [
+                        { "label": "General Inquiry", "value": "general" },
+                        { "label": "Sales", "value": "sales" },
+                        { "label": "Support", "value": "support" }
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "component": "FormControl",
+              "props": {
+                "label": "Message",
+                "children": [
+                  {
+                    "component": "TextArea",
+                    "props": {
+                      "name": "message",
+                      "placeholder": "Tell us about your project"
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "component": "Buttons",
+              "props": {
+                "direction": "row",
+                "children": [
+                  {
+                    "component": "Button",
+                    "props": {
+                      "label": "Submit",
+                      "action": "submit:contact",
+                      "variant": "primary"
+                    }
+                  },
+                  {
+                    "component": "Button",
+                    "props": {
+                      "label": "Cancel",
+                      "action": "action:cancel_contact",
+                      "variant": "secondary"
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      }
+    ]
+  }
+}`,
+        },
+        {
+          id: "genui-v2",
+          title: "GenUI v2 DSL",
+          subtitle: "RFC 0001 的真实语法方向: identifier = Component(namedArg=value)，并支持 @patch。",
+          badgeTone: "info",
+          snippet: `root = Stack(children=[title, form], direction="column", gap="l")
+title = TextContent(text="Contact Us", variant="large-heavy")
+form = Form(id="contact", children=[nameField, emailField, phoneField, subjectField, messageField, buttonRow])
+
+nameField = FormControl(label="Name", children=[nameInput])
+nameInput = Input(name="name", placeholder="Your name")
+
+emailField = FormControl(label="Email", children=[emailInput])
+emailInput = Input(name="email", placeholder="you@company.com")
+
+phoneField = FormControl(label="Phone", children=[phoneInput])
+phoneInput = Input(name="phone", placeholder="+1 (555) 123-4567")
+
+subjectField = FormControl(label="Subject", children=[subjectSelect])
+subjectSelect = Select(
+  name="subject",
+  placeholder="Choose a topic",
+  options=[optGeneral, optSales, optSupport]
+)
+optGeneral = SelectItem(value="general", label="General Inquiry")
+optSales = SelectItem(value="sales", label="Sales")
+optSupport = SelectItem(value="support", label="Support")
+
+messageField = FormControl(label="Message", children=[messageInput])
+messageInput = TextArea(name="message", placeholder="Tell us about your project")
+
+buttonRow = Buttons(children=[submitBtn, cancelBtn], direction="row")
+submitBtn = Button(label="Submit", variant="primary", @click="emit('submitContact')")
+cancelBtn = Button(label="Cancel", variant="secondary", @click="emit('cancelContact')")
+
+@patch buttonRow
+buttonRow = Buttons(children=[submitBtn, cancelBtn, saveDraftBtn], direction="row")
+saveDraftBtn = Button(label="Save Draft", variant="outline", @click="emit('saveDraft')")`,
+        },
+        {
+          id: "openui-lang",
+          title: "OpenUI Lang",
+          subtitle: "research/openui-analysis.md 中的真实 DSL 形态: 行导向、位置参数、支持前向引用。",
+          badgeTone: "good",
+          snippet: `root = Stack([title, form], "column", "l")
+title = TextContent("Contact Us", "large-heavy")
+form = Form("contact", [nameField, emailField, phoneField, subjectField, messageField, formButtons])
+
+nameField = FormControl("Name", Input("name", "Your name"))
+emailField = FormControl("Email", Input("email", "you@company.com"))
+phoneField = FormControl("Phone", Input("phone", "+1 (555) 123-4567"))
+
+subjectField = FormControl(
+  "Subject",
+  Select("subject", "Choose a topic", subjectOptions)
+)
+subjectOptions = [
+  SelectItem("general", "General Inquiry"),
+  SelectItem("sales", "Sales"),
+  SelectItem("support", "Support")
+]
+
+messageField = FormControl(
+  "Message",
+  TextArea("message", "Tell us about your project")
+)
+
+formButtons = Buttons([submitBtn, cancelBtn], "row")
+submitBtn = Button("Submit", "submit:contact", "primary")
+cancelBtn = Button("Cancel", "action:cancel_contact", "secondary")`,
+        },
+      ];
+
+      const runtimeSamples = [
+        {
+          name: "A2UI",
+          detail: "协议，不是 DSL",
+        },
+        {
+          name: "json-render",
+          detail: "JSON spec + SpecStream",
+        },
+        {
+          name: "Tambo",
+          detail: "Component-as-Tool 框架",
+        },
+      ];
+
+      const tpsRange = document.getElementById("tps-range");
+      const tpsInput = document.getElementById("tps-input");
+      const sampleRoot = document.getElementById("dsl-samples");
+
+      function estimateTokens(text) {
+        return Math.max(1, Math.round(text.length / CHARS_PER_TOKEN));
+      }
+
+      function estimateSeconds(tokens, tps) {
+        return Math.round((tokens / tps) * 10) / 10;
+      }
+
+      function percentReduction(base, next) {
+        if (!base || next >= base) return 0;
+        return Math.round(((base - next) / base) * 100);
+      }
+
+      function speedupPct(baseSeconds, nextSeconds) {
+        if (!baseSeconds || nextSeconds >= baseSeconds) return 0;
+        return Math.round(((baseSeconds - nextSeconds) / baseSeconds) * 100);
+      }
+
+      function animateNumber(node, nextValue, digits = 0, suffix = "") {
+        const startValue = Number(node.dataset.value || 0);
+        const endValue = Number(nextValue);
+        const startedAt = performance.now();
+        const duration = 420;
+
+        function frame(now) {
+          const progress = Math.min(1, (now - startedAt) / duration);
+          const eased = 1 - Math.pow(1 - progress, 3);
+          const current = startValue + (endValue - startValue) * eased;
+          node.textContent = digits === 0 ? `${Math.round(current)}${suffix}` : `${current.toFixed(digits)}${suffix}`;
+          if (progress < 1) {
+            requestAnimationFrame(frame);
+          } else {
+            node.dataset.value = String(endValue);
+            node.textContent = digits === 0 ? `${Math.round(endValue)}${suffix}` : `${endValue.toFixed(digits)}${suffix}`;
+          }
+        }
+
+        requestAnimationFrame(frame);
+      }
+
+      function buildDslCards() {
+        const baselineTokens = estimateTokens(dslSamples[0].snippet);
+        const baselineSeconds = estimateSeconds(baselineTokens, DEFAULT_TPS);
+
+        sampleRoot.innerHTML = dslSamples
+          .map((sample) => {
+            const tokens = estimateTokens(sample.snippet);
+            const chars = sample.snippet.length;
+            const reduction = percentReduction(baselineTokens, tokens);
+            const seconds = estimateSeconds(tokens, DEFAULT_TPS);
+            const speedup = speedupPct(baselineSeconds, seconds);
+
+            const deltaBadge =
+              sample.id === "json-dsl"
+                ? `<span class="metric-pill bad">基线</span>`
+                : `<span class="metric-pill ${sample.badgeTone}">- ${reduction}% 估算 token</span>`;
+
+            const speedBadge =
+              sample.id === "json-dsl"
+                ? `<span class="metric-pill info">${seconds.toFixed(1)}s @ 60 TPS</span>`
+                : `<span class="metric-pill ${sample.badgeTone}">快 ${speedup}%</span>`;
+
+            return `
+              <article class="sample-card" data-sample-id="${sample.id}" data-token-base="${tokens}">
+                <div class="card-head">
+                  <div class="sample-title">
+                    <div>
+                      <h3>${sample.title}</h3>
+                      <div class="sample-subtitle">${sample.subtitle}</div>
+                    </div>
+                  </div>
+                </div>
+                <div class="metrics">
+                  <span class="metric-pill ${sample.id === "json-dsl" ? "bad" : sample.badgeTone}">
+                    <span data-role="tokens">${tokens}</span> tokens
+                  </span>
+                  <span class="metric-pill info">
+                    <span data-role="seconds">${seconds.toFixed(1)}</span>s
+                  </span>
+                  ${deltaBadge}
+                  ${speedBadge}
+                  <span class="metric-pill warn">${chars} chars</span>
+                </div>
+                <pre><code>${escapeHtml(sample.snippet)}</code></pre>
+              </article>
+            `;
+          })
+          .join("");
+      }
+
+      function escapeHtml(value) {
+        return value
+          .replaceAll("&", "&amp;")
+          .replaceAll("<", "&lt;")
+          .replaceAll(">", "&gt;");
+      }
+
+      function normalizeTps(value) {
+        return Math.max(10, Math.min(140, Number(value) || DEFAULT_TPS));
+      }
+
+      function syncTps(nextTps) {
+        const value = normalizeTps(nextTps);
+        tpsRange.value = String(value);
+        tpsInput.value = String(value);
+
+        document.querySelectorAll("[data-sample-id]").forEach((card) => {
+          const tokens = Number(card.dataset.tokenBase);
+          const seconds = estimateSeconds(tokens, value);
+          const tokenNode = card.querySelector('[data-role="tokens"]');
+          const secondNode = card.querySelector('[data-role="seconds"]');
+          animateNumber(tokenNode, tokens, 0);
+          animateNumber(secondNode, seconds, 1);
+        });
+      }
+
+      buildDslCards();
+      syncTps(DEFAULT_TPS);
+
+      tpsRange.addEventListener("input", (event) => {
+        syncTps(event.target.value);
+      });
+
+      tpsInput.addEventListener("input", (event) => {
+        syncTps(event.target.value);
+      });
+    </script>
+  </body>
+</html>
