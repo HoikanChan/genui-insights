@@ -1,4 +1,4 @@
-<!doctype html>
+﻿<!doctype html>
 <html lang="zh-CN">
   <head>
     <meta charset="UTF-8" />
@@ -328,6 +328,7 @@
         margin: 0;
         padding: 18px 20px 20px;
         overflow: auto;
+        max-height: min(50svh, 520px);
         border-top: 1px solid rgba(103, 84, 63, 0.1);
         background:
           linear-gradient(180deg, rgba(255, 252, 248, 0.96), rgba(245, 241, 235, 0.92));
@@ -335,10 +336,36 @@
         font-family: var(--mono);
         font-size: 13px;
         line-height: 1.6;
+        scrollbar-gutter: stable both-edges;
       }
 
       code {
         font-family: var(--mono);
+      }
+
+      .code-output {
+        display: block;
+        min-height: 12lh;
+        white-space: pre;
+      }
+
+      .code-caret {
+        display: inline-block;
+        width: 0.68em;
+        color: var(--amber-text);
+        animation: caret-blink 0.9s steps(1) infinite;
+      }
+
+      @keyframes caret-blink {
+        0%,
+        49% {
+          opacity: 1;
+        }
+
+        50%,
+        100% {
+          opacity: 0;
+        }
       }
 
       .runtime-grid {
@@ -363,6 +390,97 @@
       .matrix {
         padding: 20px;
         background: rgba(255, 253, 249, 0.9);
+      }
+
+      .feature-matrix {
+        overflow: auto;
+        border-radius: 24px;
+        border: 1px solid rgba(103, 84, 63, 0.12);
+        background: rgba(255, 252, 248, 0.92);
+      }
+
+      .feature-table {
+        width: 100%;
+        min-width: 980px;
+        border-collapse: collapse;
+        font-size: 14px;
+      }
+
+      .feature-table th,
+      .feature-table td {
+        padding: 14px 16px;
+        border-bottom: 1px solid rgba(103, 84, 63, 0.1);
+        border-right: 1px solid rgba(103, 84, 63, 0.08);
+        text-align: left;
+        vertical-align: top;
+      }
+
+      .feature-table th:last-child,
+      .feature-table td:last-child {
+        border-right: none;
+      }
+
+      .feature-table thead th {
+        position: sticky;
+        top: 0;
+        z-index: 1;
+        background: rgba(255, 248, 240, 0.98);
+        font-size: 13px;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+        color: var(--muted);
+      }
+
+      .feature-table tbody tr:hover {
+        background: rgba(255, 247, 236, 0.78);
+      }
+
+      .feature-name {
+        min-width: 220px;
+        font-weight: 700;
+        color: var(--text);
+      }
+
+      .feature-table td.status {
+        font-weight: 700;
+        white-space: nowrap;
+      }
+
+      .status-yes {
+        color: var(--green-text);
+      }
+
+      .status-no {
+        color: var(--rose-text);
+      }
+
+      .status-partial {
+        color: var(--amber-text);
+      }
+
+      .note-grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 18px;
+        margin-top: 18px;
+      }
+
+      .note-card {
+        padding: 18px 20px;
+        border-radius: 20px;
+        border: 1px solid rgba(103, 84, 63, 0.1);
+        background: rgba(255, 255, 255, 0.72);
+      }
+
+      .note-card h3 {
+        margin: 0 0 10px;
+        font-size: 18px;
+      }
+
+      .note-card p {
+        margin: 0;
+        color: var(--muted);
+        line-height: 1.7;
       }
 
       .matrix-grid {
@@ -413,7 +531,8 @@
         .samples-grid,
         .runtime-grid,
         .section-grid,
-        .matrix-grid {
+        .matrix-grid,
+        .note-grid {
           grid-template-columns: 1fr;
         }
       }
@@ -455,8 +574,8 @@
               <span class="pill">GenUI v2 DSL: 我们的目标形态</span>
             </div>
             <p style="margin-top: 16px">
-              这个页面把“DSL 语法层”和“协议/运行时层”强制拆开，避免把 A2UI、json-render、Tambo
-              误写成同一种 DSL。上半部分只展示可直接落到 LLM 输出里的语法；下半部分再讲各家的协议和运行时能力。
+              这个页面把“DSL 语法层”和“协议/运行时层”强制拆开，避免把 A2UI、json-renderer、Tambo
+              误写成同一种 DSL。上半部分只展示可直接落到 LLM 输出里的语法；下半部分保留功能特性矩阵做补充阅读。
             </p>
             <div class="source-row">
               <span class="source-link">依据: docs/rfc/0001-genui-dsl-and-streaming-protocol.md</span>
@@ -473,7 +592,7 @@
               <span class="metric-pill warn">1 token ≈ 4.2 个字符</span>
             </div>
             <p style="margin-top: 16px">
-              这里不跑 tokenizer，统一按字符串长度估算 token。重点看相对差异，不拿这个数字充当模型计费的精确值。
+              这里不跑 tokenizer，统一按字符串长度估算 token。重点看相对差异，不把这个数字当成模型计费的精确值。
             </p>
             <div class="controls-grid">
               <div class="control">
@@ -487,10 +606,10 @@
             </div>
             <div class="recommendation">
               <div class="callout">
-                <strong>推荐解读</strong>
+                <strong>推荐阅读方式</strong>
                 <p>
-                  如果目标是让 LLM 直接生成 UI 骨架，比较对象应该是 JSON DSL、OpenUI Lang、GenUI
-                  v2 DSL。A2UI、json-render、Tambo 更适合作为协议/运行时借鉴，不应被写成同层语法竞品。
+                  如果目标是让 LLM 直接生成 UI 骨架，比对对象应该是 JSON DSL、OpenUI Lang、GenUI
+                  v2 DSL。A2UI、json-renderer、Tambo 更适合作为协议/运行时借鉴，不应被写成同层语法竞品。
                 </p>
               </div>
             </div>
@@ -503,184 +622,97 @@
           <div>
             <h2>语法层对比</h2>
             <p>
-              同一个“联系表单”场景，对比三种真实语法形态。token 与耗时都由页面按样例字符串长度实时估算，TPS
-              可调。
+              同一个“登录表单”场景，同时放入 DSL 与协议流的真实 LLM 输出形态。token 与耗时都由页面按样例字符串长度实时估算，
+              并按当前 TPS 推演流式渲染时间；A2UI 展示 JSONL 消息流，json-renderer 展示 SpecStream JSON Patch 流。
             </p>
           </div>
           <div class="pill-row">
             <span class="metric-pill bad">JSON DSL: 结构冗余最高</span>
             <span class="metric-pill good">OpenUI Lang: 最紧凑</span>
             <span class="metric-pill info">GenUI v2 DSL: 命名参数 + @patch</span>
+            <span class="metric-pill warn">A2UI / json-renderer: 展示真实流式输出</span>
           </div>
         </div>
 
         <div class="samples-grid" id="dsl-samples"></div>
       </section>
-
       <section class="section">
         <div class="section-head">
           <div>
-            <h2>边界说明</h2>
-            <p>这一段只解决“不要幻觉”这个问题: 哪些是 DSL，哪些不是。</p>
+            <h2>功能特性矩阵</h2>
+            <p>
+              这一节保留功能特性对比，用来补充上面的统一登录表单 token 对比。表格中的 <code>◐</code>
+              表示该能力可以实现，但更多依赖 renderer、宿主或组件库补足，不是该方案最核心的一等能力。
+            </p>
+          </div>
+          <div class="pill-row">
+            <span class="metric-pill good">✅ 原生明确支持</span>
+            <span class="metric-pill warn">◐ 需依赖宿主 / renderer</span>
+            <span class="metric-pill bad">❌ 非一等能力</span>
           </div>
         </div>
-        <div class="section-grid">
-          <div class="callout">
-            <strong>可以被当作 DSL 比较的</strong>
-            <p>
-              <code>JSON DSL</code> 是我们当前基线，<code>OpenUI Lang</code> 是社区真实存在的专用语言，
-              <code>GenUI v2 DSL</code> 是 RFC 0001 里定义的行导向命名参数语法。
-            </p>
-            <ul>
-              <li>JSON DSL: 结构靠对象树表达，重复 key 多。</li>
-              <li>OpenUI Lang: `identifier = Expression`，位置参数，支持前向引用。</li>
-              <li>GenUI v2 DSL: `identifier = Component(namedArg=value)`，支持 `@patch`。</li>
-            </ul>
+
+        <div class="feature-matrix">
+          <table class="feature-table">
+            <thead>
+              <tr>
+                <th>功能特性</th>
+                <th>GenUI v2 DSL</th>
+                <th>JSON DSL</th>
+                <th>json-render</th>
+                <th>A2UI</th>
+                <th>OpenUI</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr><td class="feature-name">支持节点 ID / 可引用节点</td><td class="status status-yes">✅</td><td class="status status-partial">◐</td><td class="status status-yes">✅</td><td class="status status-yes">✅</td><td class="status status-yes">✅</td></tr>
+              <tr><td class="feature-name">支持命名参数</td><td class="status status-yes">✅</td><td class="status status-yes">✅</td><td class="status status-yes">✅</td><td class="status status-yes">✅</td><td class="status status-no">❌</td></tr>
+              <tr><td class="feature-name">支持位置参数</td><td class="status status-no">❌</td><td class="status status-no">❌</td><td class="status status-no">❌</td><td class="status status-no">❌</td><td class="status status-yes">✅</td></tr>
+              <tr><td class="feature-name">支持条件渲染</td><td class="status status-yes">✅</td><td class="status status-partial">◐</td><td class="status status-yes">✅</td><td class="status status-partial">◐</td><td class="status status-partial">◐</td></tr>
+              <tr><td class="feature-name">支持循环渲染</td><td class="status status-yes">✅</td><td class="status status-no">❌</td><td class="status status-yes">✅</td><td class="status status-partial">◐</td><td class="status status-partial">◐</td></tr>
+              <tr><td class="feature-name">支持局部子树替换</td><td class="status status-yes">✅</td><td class="status status-no">❌</td><td class="status status-yes">✅</td><td class="status status-partial">◐</td><td class="status status-no">❌</td></tr>
+              <tr><td class="feature-name">支持结构与数据分离</td><td class="status status-yes">✅</td><td class="status status-no">❌</td><td class="status status-partial">◐</td><td class="status status-yes">✅</td><td class="status status-no">❌</td></tr>
+              <tr><td class="feature-name">支持运行时数据绑定</td><td class="status status-yes">✅</td><td class="status status-partial">◐</td><td class="status status-yes">✅</td><td class="status status-yes">✅</td><td class="status status-partial">◐</td></tr>
+              <tr><td class="feature-name">支持 formatter / pipe</td><td class="status status-yes">✅</td><td class="status status-no">❌</td><td class="status status-yes">✅</td><td class="status status-partial">◐</td><td class="status status-no">❌</td></tr>
+              <tr><td class="feature-name">支持表达式计算</td><td class="status status-yes">✅</td><td class="status status-no">❌</td><td class="status status-yes">✅</td><td class="status status-partial">◐</td><td class="status status-no">❌</td></tr>
+              <tr><td class="feature-name">支持数据模型独立更新</td><td class="status status-yes">✅</td><td class="status status-no">❌</td><td class="status status-yes">✅</td><td class="status status-yes">✅</td><td class="status status-no">❌</td></tr>
+              <tr><td class="feature-name">支持渐进渲染</td><td class="status status-yes">✅</td><td class="status status-no">❌</td><td class="status status-yes">✅</td><td class="status status-yes">✅</td><td class="status status-yes">✅</td></tr>
+              <tr><td class="feature-name">支持增量更新</td><td class="status status-yes">✅</td><td class="status status-no">❌</td><td class="status status-yes">✅</td><td class="status status-yes">✅</td><td class="status status-partial">◐</td></tr>
+              <tr><td class="feature-name">支持删除节点</td><td class="status status-yes">✅</td><td class="status status-no">❌</td><td class="status status-yes">✅</td><td class="status status-yes">✅</td><td class="status status-no">❌</td></tr>
+              <tr><td class="feature-name">支持事件 / action 回传</td><td class="status status-yes">✅</td><td class="status status-partial">◐</td><td class="status status-yes">✅</td><td class="status status-yes">✅</td><td class="status status-yes">✅</td></tr>
+              <tr><td class="feature-name">支持自定义组件</td><td class="status status-yes">✅</td><td class="status status-yes">✅</td><td class="status status-yes">✅</td><td class="status status-yes">✅</td><td class="status status-yes">✅</td></tr>
+              <tr><td class="feature-name">支持代码组件</td><td class="status status-yes">✅</td><td class="status status-partial">◐</td><td class="status status-no">❌</td><td class="status status-no">❌</td><td class="status status-no">❌</td></tr>
+              <tr><td class="feature-name">支持多框架 / 多端</td><td class="status status-partial">◐</td><td class="status status-partial">◐</td><td class="status status-yes">✅</td><td class="status status-yes">✅</td><td class="status status-partial">◐</td></tr>
+              <tr><td class="feature-name">Token 效率</td><td class="status status-yes">✅</td><td class="status status-no">❌</td><td class="status status-partial">◐</td><td class="status status-no">❌</td><td class="status status-yes">✅</td></tr>
+              <tr><td class="feature-name">适合模板缓存 / 复用</td><td class="status status-yes">✅</td><td class="status status-partial">◐</td><td class="status status-yes">✅</td><td class="status status-yes">✅</td><td class="status status-partial">◐</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="note-grid">
+          <div class="note-card">
+            <h3>最值得借鉴的两条路线</h3>
+            <p><code>OpenUI</code> 更接近文本 DSL 参照，<code>A2UI</code> 更突出结构流与数据流分离的协议边界。</p>
           </div>
-          <div class="callout">
-            <strong>不应该被写成 DSL 竞品的</strong>
-            <p>
-              <code>A2UI</code> 是协议，<code>json-render</code> 是 JSON spec + SpecStream
-              运行时，<code>Tambo</code> 是 Component-as-Tool 的 React 全栈框架。它们都重要，但不是同层语言。
-            </p>
-            <ul>
-              <li>A2UI: createSurface / updateComponents / updateDataModel / deleteSurface。</li>
-              <li>json-render: JSON Spec + JSONL RFC 6902 patch。</li>
-              <li>Tambo: tool call 触发真实 React 组件，props 用 JSON Patch 增量流式。</li>
-            </ul>
+          <div class="note-card">
+            <h3>对 GenUI v2 最重要的几行</h3>
+            <p>最应该看的不是“是不是 DSL”这一个标签，而是结构与数据分离、局部子树替换、数据模型独立更新、Token 效率，以及模板缓存复用。</p>
           </div>
         </div>
       </section>
 
-      <section class="section">
-        <div class="section-head">
-          <div>
-            <h2>协议与运行时层</h2>
-            <p>
-              这里不拼“谁 token 更省”，而是看它们在结构/数据分离、增量更新、框架绑定和接入形态上的真实位置。
-            </p>
-          </div>
-        </div>
-        <div class="runtime-grid">
-          <article class="runtime-card">
-            <div class="runtime-head">
-              <div class="runtime-title">
-                <h3>A2UI</h3>
-                <span class="metric-pill info">协议层</span>
-              </div>
-              <p class="runtime-subtitle">
-                Google 的 Agent-to-UI 协议，核心是消息类型和结构/数据分离，不是新的 LLM DSL。
-              </p>
-            </div>
-            <div class="facts">
-              <span class="tag">createSurface</span>
-              <span class="tag">updateComponents</span>
-              <span class="tag">updateDataModel</span>
-              <span class="tag">JSON Pointer 绑定</span>
-            </div>
-            <p style="margin-top: 16px">
-              借鉴点是消息边界清晰、组件结构与 DataModel 分离、传输层解耦。劣势是它不替你解决“LLM 到底输出哪种语言”。
-            </p>
-          </article>
-
-          <article class="runtime-card">
-            <div class="runtime-head">
-              <div class="runtime-title">
-                <h3>json-render</h3>
-                <span class="metric-pill warn">JSON 规范层</span>
-              </div>
-              <p class="runtime-subtitle">
-                Vercel 的 Schema/Catalog/Spec 体系，AI 最终输出 JSON spec，再通过 SpecStream 以 JSON Patch
-                增量流式下发。
-              </p>
-            </div>
-            <div class="facts">
-              <span class="tag">Schema-first</span>
-              <span class="tag">Catalog</span>
-              <span class="tag">SpecStream</span>
-              <span class="tag">RFC 6902 JSON Patch</span>
-            </div>
-            <p style="margin-top: 16px">
-              借鉴点是 schema-first、类型安全和 patch 流式。局限是仍然保留 JSON spec 层，LLM 输出本体不够紧凑。
-            </p>
-          </article>
-
-          <article class="runtime-card">
-            <div class="runtime-head">
-              <div class="runtime-title">
-                <h3>Tambo</h3>
-                <span class="metric-pill good">框架层</span>
-              </div>
-              <p class="runtime-subtitle">
-                React 组件直接注册成 LLM tool，后端通过 AG-UI + tambo.component.* 自定义事件把 props
-                增量推给前端。
-              </p>
-            </div>
-            <div class="facts">
-              <span class="tag">Component-as-Tool</span>
-              <span class="tag">AG-UI</span>
-              <span class="tag">props_delta</span>
-              <span class="tag">React 深绑定</span>
-            </div>
-            <p style="margin-top: 16px">
-              借鉴点是组件级增量状态管理和开发者体验。局限是它更像 React 框架，不是我们要给 LLM 的统一骨架 DSL。
-            </p>
-          </article>
-        </div>
-      </section>
-
-      <section class="section">
-        <div class="section-head">
-          <div>
-            <h2>方案结论</h2>
-            <p>
-              最终建议不是“只抄一个社区项目”，而是按层吸收: 语言形态上对标 OpenUI，协议/运行时上借鉴
-              A2UI、json-render、Tambo。
-            </p>
-          </div>
-        </div>
-        <div class="matrix-grid">
-          <div class="matrix-card">
-            <h3>我们应该坚持的</h3>
-            <ul>
-              <li>LLM 输出单独用 DSL 表达，不回到完整 JSON tree。</li>
-              <li>DataModel 与 UI 骨架分离，实际数据不混入 LLM 输出。</li>
-              <li>增量更新走显式子树边界，继续推进 RFC 0001 的 `@patch`。</li>
-              <li>组件参数保留命名参数，优先生成稳定性而不是极限压缩。</li>
-            </ul>
-          </div>
-          <div class="matrix-card">
-            <h3>我们应该借鉴的</h3>
-            <ul>
-              <li>A2UI: 结构流和数据流分开设计，消息语义清楚。</li>
-              <li>json-render: schema-first 与 JSON Patch 增量流。</li>
-              <li>Tambo: 组件状态流式完成态管理和交互闭环。</li>
-              <li>OpenUI: 行导向语法、可读性和 token 紧凑性。</li>
-            </ul>
-          </div>
-        </div>
-
-        <div class="recommendation">
-          <div class="callout">
-            <strong>一句话推荐</strong>
-            <p>
-              对外叙述时，把 GenUI v2 定义为“OpenUI 式的 DSL 方向 + A2UI/json-render/Tambo
-              式的协议与运行时借鉴”，而不是说我们在和 A2UI/Tambo 争一门 DSL。
-            </p>
-          </div>
-        </div>
-      </section>
     </main>
 
     <script>
       const CHARS_PER_TOKEN = 4.2;
       const DEFAULT_TPS = 60;
+      const STREAM_CURSOR = '<span class="code-caret">|</span>';
 
       const dslSamples = [
         {
           id: "json-dsl",
           title: "JSON DSL",
-          subtitle: "当前基线，按 RFC 0001 对 v1 的总结: component / props / children 重复出现。",
+          subtitle: "当前基线，按 RFC 0001 对 v1 的总结：component / props / children 重复出现。",
           badgeTone: "bad",
           snippet: `{
   "component": "Stack",
@@ -691,30 +723,15 @@
       {
         "component": "TextContent",
         "props": {
-          "text": "Contact Us",
+          "text": "Sign In",
           "variant": "large-heavy"
         }
       },
       {
         "component": "Form",
         "props": {
-          "id": "contact",
+          "id": "login",
           "children": [
-            {
-              "component": "FormControl",
-              "props": {
-                "label": "Name",
-                "children": [
-                  {
-                    "component": "Input",
-                    "props": {
-                      "name": "name",
-                      "placeholder": "Your name"
-                    }
-                  }
-                ]
-              }
-            },
             {
               "component": "FormControl",
               "props": {
@@ -724,6 +741,7 @@
                     "component": "Input",
                     "props": {
                       "name": "email",
+                      "type": "email",
                       "placeholder": "you@company.com"
                     }
                   }
@@ -733,51 +751,24 @@
             {
               "component": "FormControl",
               "props": {
-                "label": "Phone",
+                "label": "Password",
                 "children": [
                   {
                     "component": "Input",
                     "props": {
-                      "name": "phone",
-                      "placeholder": "+1 (555) 123-4567"
+                      "name": "password",
+                      "type": "password",
+                      "placeholder": "Enter your password"
                     }
                   }
                 ]
               }
             },
             {
-              "component": "FormControl",
+              "component": "Checkbox",
               "props": {
-                "label": "Subject",
-                "children": [
-                  {
-                    "component": "Select",
-                    "props": {
-                      "name": "subject",
-                      "placeholder": "Choose a topic",
-                      "options": [
-                        { "label": "General Inquiry", "value": "general" },
-                        { "label": "Sales", "value": "sales" },
-                        { "label": "Support", "value": "support" }
-                      ]
-                    }
-                  }
-                ]
-              }
-            },
-            {
-              "component": "FormControl",
-              "props": {
-                "label": "Message",
-                "children": [
-                  {
-                    "component": "TextArea",
-                    "props": {
-                      "name": "message",
-                      "placeholder": "Tell us about your project"
-                    }
-                  }
-                ]
+                "name": "remember",
+                "label": "Remember me"
               }
             },
             {
@@ -788,17 +779,16 @@
                   {
                     "component": "Button",
                     "props": {
-                      "label": "Submit",
-                      "action": "submit:contact",
+                      "label": "Sign In",
+                      "action": "submit:login",
                       "variant": "primary"
                     }
                   },
                   {
-                    "component": "Button",
+                    "component": "Link",
                     "props": {
-                      "label": "Cancel",
-                      "action": "action:cancel_contact",
-                      "variant": "secondary"
+                      "label": "Forgot password?",
+                      "href": "/reset-password"
                     }
                   }
                 ]
@@ -812,96 +802,98 @@
 }`,
         },
         {
+          id: "a2ui",
+          title: "A2UI",
+          subtitle: "协议消息形态，不是 DSL；按 A2UI v0.9 官方 envelope 展示登录表单的 JSONL 消息流。",
+          badgeTone: "warn",
+          snippet: `{"version":"v0.9","createSurface":{"surfaceId":"login_form","catalogId":"https://a2ui.org/specification/v0_9/basic_catalog.json","sendDataModel":true}}
+{"version":"v0.9","updateComponents":{"surfaceId":"login_form","components":[
+  {"id":"root","component":"Column","children":["title","form"]},
+  {"id":"title","component":"Text","text":"Sign In"},
+  {"id":"form","component":"Column","children":["email_label","email_input","password_label","password_input","remember_me","button_row"]},
+  {"id":"email_label","component":"Text","text":"Email"},
+  {"id":"email_input","component":"TextInput","value":{"path":"/form/email"}},
+  {"id":"password_label","component":"Text","text":"Password"},
+  {"id":"password_input","component":"TextInput","inputType":"password","value":{"path":"/form/password"}},
+  {"id":"remember_me","component":"Checkbox","label":"Remember me","checked":{"path":"/form/remember"}},
+  {"id":"button_row","component":"Row","children":["submit_btn","forgot_link"]},
+  {"id":"submit_btn","component":"Button","label":"Sign In","onClick":{"actionName":"submit_login"}},
+  {"id":"forgot_link","component":"Link","label":"Forgot password?","href":"/reset-password"}
+]}}
+{"version":"v0.9","updateDataModel":{"surfaceId":"login_form","path":"/form","value":{"email":"","password":"","remember":true}}}
+{"version":"v0.9","updateComponents":{"surfaceId":"login_form","components":[
+  {"id":"button_row","component":"Row","children":["submit_btn","forgot_link","sso_btn"]},
+  {"id":"sso_btn","component":"Button","label":"Sign in with SSO","onClick":{"actionName":"login_with_sso"}}
+]}}`,
+        },
+        {
           id: "genui-v2",
           title: "GenUI v2 DSL",
-          subtitle: "RFC 0001 的真实语法方向: identifier = Component(namedArg=value)，并支持 @patch。",
+          subtitle: "RFC 0001 的真实语法方向：identifier = Component(namedArg=value)，并支持 @patch。",
           badgeTone: "info",
           snippet: `root = Stack(children=[title, form], direction="column", gap="l")
-title = TextContent(text="Contact Us", variant="large-heavy")
-form = Form(id="contact", children=[nameField, emailField, phoneField, subjectField, messageField, buttonRow])
-
-nameField = FormControl(label="Name", children=[nameInput])
-nameInput = Input(name="name", placeholder="Your name")
+title = TextContent(text="Sign In", variant="large-heavy")
+form = Form(id="login", children=[emailField, passwordField, rememberMe, buttonRow])
 
 emailField = FormControl(label="Email", children=[emailInput])
-emailInput = Input(name="email", placeholder="you@company.com")
+emailInput = Input(name="email", type="email", placeholder="you@company.com")
 
-phoneField = FormControl(label="Phone", children=[phoneInput])
-phoneInput = Input(name="phone", placeholder="+1 (555) 123-4567")
+passwordField = FormControl(label="Password", children=[passwordInput])
+passwordInput = Input(name="password", type="password", placeholder="Enter your password")
 
-subjectField = FormControl(label="Subject", children=[subjectSelect])
-subjectSelect = Select(
-  name="subject",
-  placeholder="Choose a topic",
-  options=[optGeneral, optSales, optSupport]
-)
-optGeneral = SelectItem(value="general", label="General Inquiry")
-optSales = SelectItem(value="sales", label="Sales")
-optSupport = SelectItem(value="support", label="Support")
+rememberMe = Checkbox(name="remember", label="Remember me", checked=true)
 
-messageField = FormControl(label="Message", children=[messageInput])
-messageInput = TextArea(name="message", placeholder="Tell us about your project")
-
-buttonRow = Buttons(children=[submitBtn, cancelBtn], direction="row")
-submitBtn = Button(label="Submit", variant="primary", @click="emit('submitContact')")
-cancelBtn = Button(label="Cancel", variant="secondary", @click="emit('cancelContact')")
+buttonRow = Buttons(children=[submitBtn, forgotLink], direction="row")
+submitBtn = Button(label="Sign In", variant="primary", @click="emit('submitLogin')")
+forgotLink = Link(label="Forgot password?", href="/reset-password")
 
 @patch buttonRow
-buttonRow = Buttons(children=[submitBtn, cancelBtn, saveDraftBtn], direction="row")
-saveDraftBtn = Button(label="Save Draft", variant="outline", @click="emit('saveDraft')")`,
+buttonRow = Buttons(children=[submitBtn, forgotLink, ssoBtn], direction="row")
+ssoBtn = Button(label="Sign in with SSO", variant="secondary", @click="emit('loginWithSSO')")`,
+        },
+        {
+          id: "json-renderer",
+          title: "json-renderer",
+          subtitle: "流式阶段展示 SpecStream JSONL patch；这里直接展示登录表单的 RFC 6902 操作流。",
+          badgeTone: "warn",
+          snippet: `{"op":"add","path":"/root","value":"root"}
+{"op":"add","path":"/elements/root","value":{"type":"Stack","props":{"direction":"column","gap":"l"},"children":["title","form"]}}
+{"op":"add","path":"/elements/title","value":{"type":"TextContent","props":{"text":"Sign In","variant":"large-heavy"}}}
+{"op":"add","path":"/elements/form","value":{"type":"Form","props":{"id":"login"},"children":["emailField","passwordField","rememberMe","buttonRow"]}}
+{"op":"add","path":"/elements/emailField","value":{"type":"FormControl","props":{"label":"Email"},"children":["emailInput"]}}
+{"op":"add","path":"/elements/emailInput","value":{"type":"Input","props":{"name":"email","type":"email","placeholder":"you@company.com"}}}
+{"op":"add","path":"/elements/passwordField","value":{"type":"FormControl","props":{"label":"Password"},"children":["passwordInput"]}}
+{"op":"add","path":"/elements/passwordInput","value":{"type":"Input","props":{"name":"password","type":"password","placeholder":"Enter your password"}}}
+{"op":"add","path":"/elements/rememberMe","value":{"type":"Checkbox","props":{"name":"remember","label":"Remember me","checked":true}}}
+{"op":"add","path":"/elements/buttonRow","value":{"type":"Buttons","props":{"direction":"row"},"children":["submitBtn","forgotLink"]}}
+{"op":"add","path":"/elements/submitBtn","value":{"type":"Button","props":{"label":"Sign In","variant":"primary"}}}
+{"op":"add","path":"/elements/forgotLink","value":{"type":"Link","props":{"label":"Forgot password?","href":"/reset-password"}}}
+{"op":"add","path":"/elements/ssoBtn","value":{"type":"Button","props":{"label":"Sign in with SSO","variant":"secondary"}}}
+{"op":"add","path":"/elements/buttonRow/children/2","value":"ssoBtn"}`,
         },
         {
           id: "openui-lang",
           title: "OpenUI Lang",
-          subtitle: "research/openui-analysis.md 中的真实 DSL 形态: 行导向、位置参数、支持前向引用。",
+          subtitle: "research/openui-analysis.md 中的真实 DSL 形态：行导向、位置参数、支持前向引用。",
           badgeTone: "good",
           snippet: `root = Stack([title, form], "column", "l")
-title = TextContent("Contact Us", "large-heavy")
-form = Form("contact", [nameField, emailField, phoneField, subjectField, messageField, formButtons])
+title = TextContent("Sign In", "large-heavy")
+form = Form("login", [emailField, passwordField, rememberMe, formButtons])
 
-nameField = FormControl("Name", Input("name", "Your name"))
-emailField = FormControl("Email", Input("email", "you@company.com"))
-phoneField = FormControl("Phone", Input("phone", "+1 (555) 123-4567"))
+emailField = FormControl("Email", Input("email", "you@company.com", "email"))
+passwordField = FormControl("Password", Input("password", "Enter your password", "password"))
+rememberMe = Checkbox("remember", "Remember me", true)
 
-subjectField = FormControl(
-  "Subject",
-  Select("subject", "Choose a topic", subjectOptions)
-)
-subjectOptions = [
-  SelectItem("general", "General Inquiry"),
-  SelectItem("sales", "Sales"),
-  SelectItem("support", "Support")
-]
-
-messageField = FormControl(
-  "Message",
-  TextArea("message", "Tell us about your project")
-)
-
-formButtons = Buttons([submitBtn, cancelBtn], "row")
-submitBtn = Button("Submit", "submit:contact", "primary")
-cancelBtn = Button("Cancel", "action:cancel_contact", "secondary")`,
-        },
-      ];
-
-      const runtimeSamples = [
-        {
-          name: "A2UI",
-          detail: "协议，不是 DSL",
-        },
-        {
-          name: "json-render",
-          detail: "JSON spec + SpecStream",
-        },
-        {
-          name: "Tambo",
-          detail: "Component-as-Tool 框架",
+formButtons = Buttons([submitBtn, forgotLink], "row")
+submitBtn = Button("Sign In", "submit:login", "primary")
+forgotLink = Link("Forgot password?", "/reset-password")`,
         },
       ];
 
       const tpsRange = document.getElementById("tps-range");
       const tpsInput = document.getElementById("tps-input");
       const sampleRoot = document.getElementById("dsl-samples");
+      const streamAnimations = new Map();
 
       function estimateTokens(text) {
         return Math.max(1, Math.round(text.length / CHARS_PER_TOKEN));
@@ -986,7 +978,7 @@ cancelBtn = Button("Cancel", "action:cancel_contact", "secondary")`,
                   ${speedBadge}
                   <span class="metric-pill warn">${chars} chars</span>
                 </div>
-                <pre><code>${escapeHtml(sample.snippet)}</code></pre>
+                <pre data-role="code-panel"><code class="code-output" data-role="code-output"></code></pre>
               </article>
             `;
           })
@@ -1004,6 +996,46 @@ cancelBtn = Button("Cancel", "action:cancel_contact", "secondary")`,
         return Math.max(10, Math.min(140, Number(value) || DEFAULT_TPS));
       }
 
+      function cancelStream(card) {
+        const animationId = streamAnimations.get(card);
+        if (animationId) {
+          cancelAnimationFrame(animationId);
+          streamAnimations.delete(card);
+        }
+      }
+
+      function renderStreamFrame(card, snippet, visibleChars) {
+        const codeNode = card.querySelector('[data-role="code-output"]');
+        const panelNode = card.querySelector('[data-role="code-panel"]');
+        const completed = visibleChars >= snippet.length;
+        const partial = snippet.slice(0, visibleChars);
+        codeNode.innerHTML = `${escapeHtml(partial)}${completed ? "" : STREAM_CURSOR}`;
+        panelNode.scrollTop = panelNode.scrollHeight;
+      }
+
+      function streamSnippet(card, snippet, tps) {
+        cancelStream(card);
+        const charsPerSecond = Math.max(1, tps * CHARS_PER_TOKEN);
+        const startedAt = performance.now();
+
+        function frame(now) {
+          const elapsed = (now - startedAt) / 1000;
+          const visibleChars = Math.min(snippet.length, Math.floor(elapsed * charsPerSecond));
+          renderStreamFrame(card, snippet, visibleChars);
+
+          if (visibleChars < snippet.length) {
+            const animationId = requestAnimationFrame(frame);
+            streamAnimations.set(card, animationId);
+          } else {
+            streamAnimations.delete(card);
+          }
+        }
+
+        renderStreamFrame(card, snippet, 0);
+        const animationId = requestAnimationFrame(frame);
+        streamAnimations.set(card, animationId);
+      }
+
       function syncTps(nextTps) {
         const value = normalizeTps(nextTps);
         tpsRange.value = String(value);
@@ -1014,8 +1046,13 @@ cancelBtn = Button("Cancel", "action:cancel_contact", "secondary")`,
           const seconds = estimateSeconds(tokens, value);
           const tokenNode = card.querySelector('[data-role="tokens"]');
           const secondNode = card.querySelector('[data-role="seconds"]');
+          const sampleId = card.dataset.sampleId;
+          const sample = dslSamples.find((item) => item.id === sampleId);
           animateNumber(tokenNode, tokens, 0);
           animateNumber(secondNode, seconds, 1);
+          if (sample) {
+            streamSnippet(card, sample.snippet, value);
+          }
         });
       }
 
@@ -1032,3 +1069,4 @@ cancelBtn = Button("Cancel", "action:cancel_contact", "secondary")`,
     </script>
   </body>
 </html>
+
